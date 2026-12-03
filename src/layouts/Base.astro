@@ -222,6 +222,7 @@ const ld = about && {
             type="button"
             popovertarget="nav"
             popovertargetaction="hide"
+            autofocus
           >
             {t.nav.close}
           </button>
@@ -423,11 +424,44 @@ const ld = about && {
       });
       document.querySelectorAll('[data-loop]').forEach((el) => loops.observe(el));
 
-      // Mobile menu: close after a link is picked.
       const nav = document.getElementById('nav');
-      nav?.addEventListener('click', (e) => {
-        if (e.target instanceof Element && e.target.closest('a')) nav.hidePopover();
-      });
+      if (nav) {
+        const desktop = matchMedia('(width > 60rem)');
+        const background = document.querySelectorAll<HTMLElement>(
+          '.skip, .header__logo, .header__tools, body > main, body > footer',
+        );
+        const setBackgroundInert = (inert: boolean) => {
+          background.forEach((element) => (element.inert = inert));
+        };
+        const closeOnDesktop = () => {
+          if (!desktop.matches || !nav.matches(':popover-open')) return;
+          nav.hidePopover();
+          if (document.activeElement?.matches('.nav__link')) return;
+          const current = nav.querySelector<HTMLElement>('.nav__link[aria-current]');
+          (current ?? nav.querySelector<HTMLElement>('.nav__link'))?.focus();
+        };
+        desktop.addEventListener('change', closeOnDesktop);
+        // Release the trigger before the browser restores focus on Escape or Close.
+        nav.addEventListener('beforetoggle', (event) => {
+          if (event.newState === 'closed') setBackgroundInert(false);
+        });
+        nav.addEventListener('toggle', () => {
+          closeOnDesktop();
+          setBackgroundInert(nav.matches(':popover-open'));
+        });
+        nav.addEventListener('keydown', (event) => {
+          if (event.key !== 'Tab' || !nav.matches(':popover-open')) return;
+          const controls = nav.querySelectorAll<HTMLElement>('button, a[href]');
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.target !== (event.shiftKey ? first : last)) return;
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        });
+        nav.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('a')) nav.hidePopover();
+        });
+      }
     </script>
   </body>
 </html>
@@ -600,6 +634,10 @@ const ld = about && {
   }
 
   @media (width <= 60rem) {
+    :global(html:has(.nav:popover-open)) {
+      overflow: hidden;
+    }
+
     .menu-btn {
       display: inline-flex;
     }
