@@ -99,8 +99,11 @@ const { youtube } = await getSettings();
 
 <script>
   // Swap the thumbnail for the real player only when asked: no YouTube request until then.
+  let active: { frame: HTMLIFrameElement; link: HTMLAnchorElement } | undefined;
   document.querySelectorAll<HTMLAnchorElement>('.yt').forEach((link) => {
     link.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+        return;
       e.preventDefault();
       const frame = document.createElement('iframe');
       frame.src = `https://www.youtube-nocookie.com/embed/${link.dataset.yt}?autoplay=1&rel=0`;
@@ -108,7 +111,9 @@ const { youtube } = await getSettings();
       frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
       frame.allowFullscreen = true;
       frame.className = 'yt__frame';
+      active?.frame.replaceWith(active.link);
       link.replaceWith(frame);
+      active = { frame, link };
       frame.focus();
     });
   });

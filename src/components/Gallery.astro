@@ -214,26 +214,62 @@ const sizes = (i: number) =>
       }
     };
 
+    let nativePan = false;
     links.forEach((link, i) =>
       link.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         show(i);
+        nativePan = false;
         dialog.showModal();
       }),
     );
     dialog.querySelector('.lightbox__prev')?.addEventListener('click', () => show(index - 1));
     dialog.querySelector('.lightbox__next')?.addEventListener('click', () => show(index + 1));
-    dialog.querySelector('.lightbox__close')?.addEventListener('click', () => dialog.close());
+    const closeButton = dialog.querySelector<HTMLButtonElement>('.lightbox__close');
+    closeButton?.addEventListener('click', () => dialog.close());
     // Click on the backdrop (outside the photo) closes.
     dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
     dialog.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowLeft') show(index - 1);
       if (e.key === 'ArrowRight') show(index + 1);
     });
-    let startX = 0;
-    dialog.addEventListener('pointerdown', (e) => (startX = e.clientX));
+    let swipeStart: { x: number; y: number } | undefined;
+    let tapAfterPan = false;
+    dialog.addEventListener('pointerdown', (e) => {
+      // A second finger cancels the swipe, even if neither finger moves.
+      swipeStart = e.isPrimary ? { x: e.clientX, y: e.clientY } : undefined;
+      tapAfterPan = nativePan && e.pointerType === 'touch' && e.isPrimary;
+      nativePan = false;
+    });
+    dialog.addEventListener('pointercancel', (e) => {
+      swipeStart = undefined;
+      nativePan = e.pointerType === 'touch';
+      tapAfterPan = false;
+    });
+    // Chromium can consume the next tap to stop a fling. Only the first move may be cancelable.
+    dialog.addEventListener(
+      'touchmove',
+      (e) => {
+        tapAfterPan = false;
+        if (!swipeStart || !e.cancelable || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        if (Math.abs(touch.clientX - swipeStart.x) > Math.abs(touch.clientY - swipeStart.y))
+          e.preventDefault();
+      },
+      { passive: false },
+    );
+    // Handle the first Close tap after a native pan even if Chromium suppresses its click.
+    closeButton?.addEventListener('touchend', (e) => {
+      if (!tapAfterPan || !e.cancelable || e.defaultPrevented) return;
+      e.preventDefault(); // A synthesized click could hit the thumbnail behind the dialog.
+      dialog.close();
+    });
     dialog.addEventListener('pointerup', (e) => {
-      const dx = e.clientX - startX;
+      if (!swipeStart) return;
+      const dx = e.clientX - swipeStart.x;
+      swipeStart = undefined;
       if (e.pointerType !== 'mouse' && Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1));
     });
   }
@@ -296,6 +332,7 @@ const sizes = (i: number) =>
     border: 0;
     color: #eeece6;
     background: rgb(6 6 7 / 0.96);
+    overscroll-behavior-y: contain;
     touch-action: pan-y pinch-zoom;
   }
 
