@@ -103,9 +103,10 @@ const href = (url: string) =>
 
   if (hero && video && button && !lowData) {
     let started = false;
-    let paused = false;
+    let pausedByUser = false;
     let visible = false;
     const render = () => {
+      const paused = video.paused;
       button.dataset.paused = String(paused);
       button.setAttribute(
         'aria-label',
@@ -115,16 +116,17 @@ const href = (url: string) =>
     const update = () => {
       button.hidden = !started || reduced.matches;
       // Autoplay can be refused (e.g. power saving); the poster stays visible then.
-      if (started && !paused && visible && !document.hidden && !reduced.matches)
-        video.play().catch(() => {});
+      if (started && !pausedByUser && visible && !document.hidden && !reduced.matches)
+        video.play().catch(render);
       else video.pause();
     };
     document.addEventListener('visibilitychange', update);
     reduced.addEventListener('change', update);
+    video.addEventListener('play', render);
+    video.addEventListener('pause', render);
     video.addEventListener('playing', () => hero.classList.add('is-playing'), { once: true });
     button.addEventListener('click', () => {
-      paused = !paused;
-      render();
+      pausedByUser = !video.paused;
       update();
     });
     // Pause off-screen so the loop never burns battery in the background.

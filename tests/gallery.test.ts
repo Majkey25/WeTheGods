@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { runInNewContext } from 'node:vm';
+import { transform } from '@astrojs/compiler-rs';
+import { ScriptTarget, transpileModule } from 'typescript';
+
+const source = await readFile(new URL('../src/components/Gallery.astro', import.meta.url), 'utf8');
+const script = transform(source).scripts.find((script) => script.type === 'inline')?.code;
+assert(script, 'Gallery must contain its browser script');
+const { outputText } = transpileModule(script, {
+  compilerOptions: { target: ScriptTarget.ES2022 },
+});
+
+function setup() {
+  const photo = (caption: string) =>
+    Object.assign(new EventTarget(), { dataset: { caption }, querySelector: () => ({}) });
+  const link = photo('First');
+  const links = [link, photo('Second')];
+  const picture = {
+    cloneNode: () => picture,
+    querySelector: (selector: string) => (selector === 'img' ? image : {}),
+    replaceWith() {},
+  };
+  const image = { parentElement: picture, style: {}, decode: async () => {} };
+  const caption = { textContent: '' };
+  const closeButton = new EventTarget();
+  const dialog = Object.assign(new EventTarget(), {
+    open: false,
+    showModal() {
+      this.open = true;
+    },
+    close() {
+      this.open = false;
+    },
+    querySelector(selector: string) {
+      if (selector === '.lightbox__img') return image;
+      if (selector === '.lightbox__caption') return caption;
+      if (selector === '.lightbox__close') return closeButton;
+      return new EventTarget();
+    },
+  });
+  const document = {
+    querySelector: (selector: string) => (selector === '.lightbox' ? dialog : null),
+    querySelectorAll: (selector: string) => (selector === '.gallery__item' ? links : []),
+  };
+  runInNewContext(outputText, { document, matchMedia: () => ({ matches: true }) });
+  return { link, dialog, closeButton, caption };
+}
+
+test('only an unmodified primary click opens the photo viewer', () => {
+  const { link, dialog } = setup();
+
+  function click(options: MouseEventInit = {}, cancelled = false) {
+    const event = Object.assign(new Event('click', { cancelable: true }), {
+      button: 0,
+      ...options,
+    });
+    if (cancelled) event.preventDefault();
+    link.dispatchEvent(event);
+    return event;
+  }
+
+  for (const options of [
+    { ctrlKey: true },
+    { metaKey: true },
+    { shiftKey: true },
+    { altKey: true },
+    { button: 1 },
+  ]) {
+    assert(!click(options).defaultPrevented);
+    assert(!dialog.open);
+  }
+
+  click({}, true);
+  assert(!dialog.open);
+
+  assert(click().defaultPrevented);
+  assert(dialog.open);
+});
+
+test('a two-finger tap keeps the same photo and the next single swipe still works', async () => {
+  const { link, dialog, caption } = setup();
+  link.dispatchEvent(Object.assign(new Event('click'), { button: 0 }));
+  await setImmediate();
+  assert.equal(caption.textContent, 'First');
+  function pointer(type: string, clientX: number, isPrimary: boolean) {
+    const touch = { pointerType: 'touch', clientX, clientY: 200, isPrimary };
+    dialog.dispatchEvent(Object.assign(new Event(type), touch));
+  }
+  pointer('pointerdown', 80, true);
+  pointer('pointerdown', 210, false);
+  pointer('pointerup', 210, false);
+  pointer('pointerup', 80, true);
+  await setImmediate();
+  assert.equal(caption.textContent, 'First');
+  pointer('pointerdown', 210, true);
+  pointer('pointerup', 80, true);
+  await setImmediate();
+  assert.equal(caption.textContent, 'Second');
+});
+
+test('horizontal movement cancels a fling but vertical pans and pinches stay native', () => {
+  const { dialog } = setup();
+  function move(...touches: Pick<Touch, 'clientX' | 'clientY'>[]) {
+    const start = { pointerType: 'touch', clientX: 100, clientY: 200, isPrimary: true };
+    dialog.dispatchEvent(Object.assign(new Event('pointerdown'), start));
+    const event = Object.assign(new Event('touchmove', { cancelable: true }), { touches });
+    dialog.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  assert(move({ clientX: 80, clientY: 202 }));
+  assert(move({ clientX: 120, clientY: 198 }));
+  assert(!move({ clientX: 104, clientY: 230 }));
+  assert(!move({ clientX: 80, clientY: 200 }, { clientX: 150, clientY: 200 }));
+});
+
+test('Close recovers a tap after a native pan without clicking the page beneath it', () => {
+  const { dialog, closeButton } = setup();
+  dialog.showModal();
+  function down(isPrimary = true) {
+    const pointer = { pointerType: 'touch', isPrimary, clientX: 100, clientY: 20 };
+    dialog.dispatchEvent(Object.assign(new Event('pointerdown'), pointer));
+  }
+  function startAfterPan() {
+    down();
+    dialog.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerType: 'touch' }));
+    down();
+  }
+  function release() {
+    const event = new Event('touchend', { cancelable: true });
+    closeButton.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  down();
+  assert(!release(), 'leave ordinary activation to the native click');
+  assert(dialog.open);
+
+  startAfterPan();
+  dialog.dispatchEvent(
+    Object.assign(new Event('touchmove', { cancelable: true }), {
+      touches: [{ clientX: 100, clientY: 180 }],
+    }),
+  );
+  assert(!release());
+  assert(dialog.open);
+
+  startAfterPan();
+  down(false);
+  assert(!release());
+  assert(dialog.open);
+
+  startAfterPan();
+  assert(release(), 'suppress the follow-up click on the thumbnail behind Close');
+  assert(!dialog.open);
+});

@@ -13,7 +13,7 @@ const { outputText } = transpileModule(script, {
 });
 
 function setup({ reducedMotion = false, saveData = false } = {}) {
-  const attributes = new Map<string, string>();
+  const attributes = new Map([['aria-label', 'Pause']]);
   const button = Object.assign(new EventTarget(), {
     hidden: true,
     dataset: { play: 'Play', pause: 'Pause' },
@@ -24,11 +24,14 @@ function setup({ reducedMotion = false, saveData = false } = {}) {
     preload: 'none',
     play() {
       this.paused = false;
+      video.dispatchEvent(new Event('play'));
       video.dispatchEvent(new Event('playing'));
       return Promise.resolve();
     },
     pause() {
+      if (this.paused) return;
       this.paused = true;
+      video.dispatchEvent(new Event('pause'));
     },
   });
   const classes = new Set<string>();
@@ -85,6 +88,22 @@ test('hero waits for visibility and pauses without replacing its playing frame',
   assert(!state.video.paused);
   state.show(false);
   assert(state.video.paused);
+});
+
+test('blocked autoplay offers Play and starts on the first activation', async () => {
+  const { video, button, show, attributes } = setup();
+  const play = video.play;
+  const denied = Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
+  video.play = () => denied;
+  show(true);
+  await denied.catch(() => {});
+  assert.equal(attributes.get('aria-label'), 'Play');
+  assert(!button.hidden);
+
+  video.play = play;
+  button.dispatchEvent(new Event('click'));
+  assert(!video.paused);
+  assert.equal(attributes.get('aria-label'), 'Pause');
 });
 
 test('motion changes and tab visibility preserve the visitor pause choice', () => {
