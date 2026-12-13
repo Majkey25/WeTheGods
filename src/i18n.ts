@@ -1,9 +1,9 @@
 const en = {
   locale: 'en-GB',
   meta: {
-    title: 'WeTheGods — Alternative metalcore band from Czechia',
+    title: 'WeTheGods | Alternative metalcore from Uherské Hradiště',
     description:
-      'WeTheGods (We The Gods) are an alternative metalcore band from Uherské Hradiště, Czechia. Find music, official videos, concert dates and booking contacts.',
+      'WeTheGods are an alternative metalcore band from Uherské Hradiště, Czechia. Listen to the debut EP ONE, watch Y.E.B.A. or contact the band for a show.',
     titles: {
       shows: 'Concert dates & past shows — WeTheGods',
       music: 'Music, EPs & singles — WeTheGods',
@@ -14,13 +14,13 @@ const en = {
     },
     pages: {
       shows:
-        'Find WeTheGods concert dates and past shows, with venues, line-ups, event details and calendar downloads. Tickets are linked when available.',
+        'WeTheGods tour dates and archive. Check venues, add shows to your calendar and find line-ups and ticket links when available.',
       music:
         'Listen to ONE, the debut EP by WeTheGods, with Y.E.B.A., Alone I Stand, Labyrinth of Lies, Illusions and Disconnect.exe. Explore earlier metalcore singles.',
       videos:
-        'Watch official WeTheGods music videos and find more on the band’s YouTube channel. Videos play on request, with no YouTube connection before you choose to play.',
+        'Watch the official WeTheGods videos for Y.E.B.A., Labyrinth of Lies and Illusions. Each video connects to YouTube only when you press play.',
       about:
-        'Meet WeTheGods, the alternative metalcore band from Uherské Hradiště, formed in 2024. Read their story, meet the members and discover the debut EP ONE.',
+        'How WeTheGods went from a studio project in 2024 to the Conference Stage at Rock for People in 2025. Meet the band and find out who produced ONE.',
       gallery:
         'See WeTheGods live at Rock for People, Front Line Fest and other shows. Browse concert photos by Petr Ovsík / Petrov Visuals and open them in the full-size viewer.',
       contact:
@@ -183,7 +183,7 @@ const cs: Dict = {
   meta: {
     title: 'WeTheGods | Český metalcore z Uherského Hradiště',
     description:
-      'WeTheGods (We The Gods) jsou alternativní metalcore kapela z Uherského Hradiště. Objevte debutové EP ONE, videoklipy, termíny koncertů a kontakt pro booking.',
+      'WeTheGods jsou alternativní metalcorová kapela z Uherského Hradiště. Poslechněte si debutové EP ONE, pusťte si klip k Y.E.B.A. nebo domluvte koncert.',
     titles: {
       shows: 'Termíny koncertů a proběhlé akce — WeTheGods',
       music: 'Hudba, EP a singly — WeTheGods',
@@ -194,13 +194,13 @@ const cs: Dict = {
     },
     pages: {
       shows:
-        'Prohlédněte si termíny koncertů WeTheGods a archiv proběhlých akcí. U každé najdete místo, sestavu kapel, detail a stažení do kalendáře, případně odkaz na vstupenky.',
+        'Termíny koncertů WeTheGods a archiv akcí. Koncert si můžete přidat do kalendáře. U vybraných akcí najdete i další kapely a odkaz na vstupenky.',
       music:
         'Poslechněte si debutové EP ONE od WeTheGods: Y.E.B.A., Alone I Stand, Labyrinth of Lies, Illusions a Disconnect.exe. Objevte i starší metalcore singly.',
       videos:
-        'Pusťte si oficiální videoklipy WeTheGods a najděte další videa na YouTube kanálu kapely. Spojení s YouTube vznikne až po vašem kliknutí na přehrání.',
+        'Oficiální klipy WeTheGods k Y.E.B.A., Labyrinth of Lies a Illusions. S YouTube se prohlížeč spojí až po spuštění videa.',
       about:
-        'Poznejte WeTheGods, alternativní metalcorovou kapelu z Uherského Hradiště založenou v roce 2024. Přečtěte si její příběh, seznamte se se členy a debutovým EP ONE.',
+        'Jak se WeTheGods dostali ze studia v roce 2024 na Rock for People 2025, kdo dnes v kapele hraje a kdo produkoval debutové EP ONE.',
       gallery:
         'Prohlédněte si WeTheGods na Rock for People, Front Line Festu a dalších koncertech. Koncertní fotky Petra Ovsíka / Petrov Visuals otevřete ve velkém prohlížeči.',
       contact:

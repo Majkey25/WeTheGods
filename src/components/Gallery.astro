@@ -43,7 +43,7 @@ const items = await Promise.all(
         getImage({ src: p.src, format, widths, quality: 80 }),
       ),
     );
-    const caption = p.credit ? `${p.alt[lang]} — ${t.gallery.photo}: ${p.credit}` : p.alt[lang];
+    const caption = p.credit ? `${p.alt[lang]} · ${t.gallery.photo}: ${p.credit}` : p.alt[lang];
     return {
       ...p,
       href: webp.src,
