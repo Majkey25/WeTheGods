@@ -29,6 +29,21 @@ Official website of **WeTheGods**, an alternative metalcore band from Uherské H
 - **Fast by default**: static HTML with no client framework, responsive AVIF/WebP images, a deferred hero loop (size-capped, skipped on slow connections), self-hosted fonts with metric-matched fallbacks, SVG icons instead of font glyphs, and YouTube players that load only on click.
 - **Search metadata**: localized titles and descriptions, canonical and language alternates, Open Graph cards, CMS-generated sitemap with gallery images, consistent band/release/concert structured data and build-time artifact checks. [Search and performance guide](docs/seo.md).
 
+## When a show moves into the archive
+
+A show stays in the upcoming list for its whole calendar date in Prague. The build compares dates, so a concert can still appear there after the last song.
+
+```mermaid
+flowchart TD
+    Data["shows.yaml"] --> Events["Build event records"]
+    Events --> Day{"Today or later in Prague?"}
+    Day -->|Yes| Up["Upcoming, earliest first"]
+    Day -->|No| Past["Archive, newest first"]
+    Events --> Files["Calendar file for each event"]
+```
+
+Change a date once in [shows.yaml](src/data/shows.yaml). [The event loader](src/content.ts) prepares both lists and the [calendar route](src/pages/shows/%5Bslug%5D.ics.ts) uses the same records. The scheduled deployment refreshes the static split even on days when nobody edits the site.
+
 ## Stack
 
 | Layer     | Choice                                                      |
