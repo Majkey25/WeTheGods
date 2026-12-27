@@ -40,7 +40,7 @@ const fullDate = (iso: string) =>
       <Sleeves releases={releases} lang={lang} />
     ) : (
       ep && (
-        <article class="feature">
+        <article class="feature" id={ep.detailId}>
           <a
             class="feature__cover"
             href={ep.link}
@@ -74,7 +74,7 @@ const fullDate = (iso: string) =>
             <h2 class="feature__title fx">{ep.title}</h2>
             {featuredDescription && <p class="feature__description">{featuredDescription}</p>}
             {ep.songs.length > 0 && (
-              <TrackList songs={ep.songs} link={ep.link} lang={lang} showDescriptions={false} />
+              <TrackList songs={ep.songs} link={ep.link} lang={lang} onPage />
             )}
             <div class="feature__cta">
               <a
@@ -112,7 +112,7 @@ const fullDate = (iso: string) =>
         <h2 class="label singles__title">{t.music.singles}</h2>
         <ul class="singles" data-reveal>
           {singles.map((r) => (
-            <li>
+            <li id={ep.songs.some((song) => song.slug === r.detailId) ? undefined : r.detailId}>
               <a
                 class="single fx-img"
                 href={r.link}

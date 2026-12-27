@@ -64,11 +64,18 @@ for (const file of htmlFiles) {
       html.includes(`data-music-url="${musicPath}"`),
       `${file}: share links must use the localized music page and deploy base`,
     );
-    if (file.endsWith('music/index.html'))
+    if (file.endsWith('music/index.html')) {
+      const visible = html.slice(0, html.indexOf('<dialog'));
       assert(
-        !html.slice(0, html.indexOf('<dialog')).includes('class="tracks__description"'),
+        !visible.includes('class="tracks__description"'),
         `${file}: track descriptions belong in the popup`,
       );
+      for (const [, slug] of visible.matchAll(/data-music-open="([^"]+)"/g)) {
+        const anchor = ` id="${slug}"`;
+        assert(visible.includes(anchor), `${file}: missing visible target for #${slug}`);
+        assert.equal(html.split(anchor).length, 2, `${file}: duplicate target for #${slug}`);
+      }
+    }
     const panelIds = [...html.matchAll(/data-music-panel="([^"]+)"/g)].map((m) => m[1]);
     const panels = new Set(panelIds);
     assert.equal(panels.size, panelIds.length, `${file}: duplicate music panel ID`);

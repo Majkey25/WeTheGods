@@ -7,16 +7,16 @@ interface Props {
   songs: CollectionEntry<'songs'>['data'][];
   link: string;
   lang: Lang;
-  showDescriptions?: boolean;
+  onPage?: boolean;
 }
 
-const { songs, link, lang, showDescriptions = true } = Astro.props;
+const { songs, link, lang, onPage = false } = Astro.props;
 const t = dict[lang];
 ---
 
 <ol class="tracks" aria-label={t.music.tracklist}>
   {songs.map((song, i) => (
-    <li>
+    <li id={onPage ? song.slug : undefined}>
       <a
         href={link}
         data-music-open={song.slug}
@@ -31,9 +31,7 @@ const t = dict[lang];
         </span>
         <span class="tracks__body">
           <strong>{song.title}</strong>
-          {showDescriptions && (
-            <span class="tracks__description">{song[`description_${lang}`]}</span>
-          )}
+          {!onPage && <span class="tracks__description">{song[`description_${lang}`]}</span>}
         </span>
         <Icon name="arrow-right" />
       </a>
