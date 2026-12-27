@@ -11,6 +11,7 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = dict[lang];
+const replay = lang === 'cs' ? 'Přehrát intro znovu' : 'Replay intro';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const settings = await getSettings();
 const releases = await getMusicCatalog();
@@ -79,17 +80,22 @@ const href = (url: string) =>
     <span>Uherské Hradiště / CZ</span>
   </div>
 
-  <button
-    class="hero__toggle label"
-    type="button"
-    hidden
-    data-play={t.hero.play}
-    data-pause={t.hero.pause}
-    aria-label={t.hero.pause}
-  >
-    <Icon name="pause" class="hero__pause" />
-    <Icon name="play" class="hero__play" />
-  </button>
+  <div class="hero__controls">
+    <button type="button" class="hero__replay" aria-label={replay} title={replay}>
+      <Icon name="replay" />
+    </button>
+    <button
+      class="hero__toggle label"
+      type="button"
+      hidden
+      data-play={t.hero.play}
+      data-pause={t.hero.pause}
+      aria-label={t.hero.pause}
+    >
+      <Icon name="pause" class="hero__pause" />
+      <Icon name="play" class="hero__play" />
+    </button>
+  </div>
 </section>
 
 <script>
@@ -227,11 +233,11 @@ const href = (url: string) =>
   }
 
   .hero__logo :global(.rgb__ch--a) {
-    animation: ch-a 0.6s steps(1) 2s;
+    animation: ch-a 0.6s steps(1) 1.65s;
   }
 
   .hero__logo :global(.rgb__ch--b) {
-    animation: ch-b 0.6s steps(1) 2s;
+    animation: ch-b 0.6s steps(1) 1.65s;
   }
 
   :global(.no-intro) .hero__logo :global(.rgb__ch) {
@@ -266,10 +272,14 @@ const href = (url: string) =>
     gap: 1rem;
   }
 
-  .hero__toggle {
+  .hero__controls {
     position: absolute;
     right: var(--pad);
     top: calc(var(--header-h) + 1.25rem);
+    display: flex;
+    gap: 0.5rem;
+  }
+  .hero__controls button {
     display: grid;
     place-items: center;
     width: 2.75rem;
@@ -279,13 +289,26 @@ const href = (url: string) =>
     letter-spacing: 0;
   }
 
-  .hero__toggle[hidden] {
+  .hero__controls button[hidden],
+  .hero__controls .hero__replay {
     display: none;
   }
-
-  .hero__toggle :global(.icon) {
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js) .hero__controls .hero__replay {
+      display: grid;
+    }
+    .hero__replay:is(:hover, :focus-visible) :global(svg) {
+      transform: rotate(-360deg);
+    }
+  }
+  .hero__controls button:is(:hover, :focus-visible) {
+    color: var(--bg);
+    background: var(--fg);
+  }
+  .hero__controls :global(.icon) {
     width: 1rem;
     height: 1rem;
+    transition: transform 0.55s var(--ease);
   }
 
   .hero__toggle :global(.hero__play),

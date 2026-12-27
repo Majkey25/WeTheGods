@@ -70,21 +70,23 @@ const sizes = (i: number) =>
       more={compact ? { href: pageUrl(lang, 'gallery'), label: t.more.gallery } : undefined}
     />
 
-    <ul class={compact ? 'film' : 'gallery'} data-reveal={compact || undefined}>
+    <ul
+      class={compact ? 'film' : 'gallery'}
+      style={compact ? `--count:${items.length}` : undefined}
+      data-reveal={compact || undefined}
+    >
       {items.map((p, i) => (
-        <li>
-          <a
-            class:list={['gallery__item', { 'fx-img': !compact }]}
-            href={p.href}
-            {...p.data}
-            aria-label={p.label}
-          >
+        <li
+          style={compact ? `--index:${i}` : undefined}
+          data-open={(compact && i === 0) || undefined}
+        >
+          <a class="gallery__item" href={p.href} {...p.data} aria-label={p.label}>
             <Picture
               src={p.src}
               formats={['avif']}
               fallbackFormat="webp"
               widths={[320, 480, 640, 800, 1200, 1600]}
-              sizes={compact ? '(width <= 48rem) 76vw, 45vw' : sizes(i)}
+              sizes={compact ? '(width <= 48rem) 76vw, (hover: none) 45vw, 44vw' : sizes(i)}
               quality={72}
               alt={p.alt[lang]}
               loading={!compact && i === 0 ? 'eager' : 'lazy'}
@@ -134,6 +136,24 @@ const sizes = (i: number) =>
   const caption = dialog?.querySelector('.lightbox__caption');
   const count = dialog?.querySelector('.lightbox__count');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Keep the last photo open across gaps. Only one panel owns the expanded space.
+  const film = document.querySelector('.film');
+  if (film) {
+    let active = film.querySelector('[data-open]');
+    film.querySelectorAll('li').forEach((panel) => {
+      const expand = () => {
+        if (active === panel) return;
+        active?.removeAttribute('data-open');
+        panel.setAttribute('data-open', '');
+        active = panel;
+      };
+      panel.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'mouse') expand();
+      });
+      panel.addEventListener('focusin', expand);
+    });
+  }
 
   if (dialog && source && img && caption && count && links.length) {
     let index = 0;
@@ -281,33 +301,20 @@ const sizes = (i: number) =>
 <style>
   .film {
     display: flex;
-    gap: clamp(0.4rem, 1vw, 1rem);
+    --gutter: clamp(0.4rem, 1vw, 1rem);
+    gap: var(--gutter);
     height: clamp(20rem, 36vw, 36rem);
-  }
-  .film li {
-    min-width: 0;
-    flex: 1;
-    transition: flex-grow 0.62s cubic-bezier(0.22, 0.8, 0.2, 1);
-  }
-  .film li:first-child {
-    flex-grow: 3;
   }
   .film .gallery__item {
     outline-offset: -3px;
   }
   /* The filmstrip reserves its height. Keep the offscreen pictures out of the first load. */
-  .film :global(picture) {
+  :global(.js) .film:not(:global(.is-in)) :global(picture) {
     content-visibility: auto;
   }
   .film :global(img) {
     position: absolute;
     inset: 0;
-  }
-  .film :global(img[src*='rfp25-guitar-lights']) {
-    object-position: 32% center;
-  }
-  .film :global(img[src*='rfp25-vocals-smile']) {
-    object-position: 61% center;
   }
   .film .gallery__item::after {
     content: '';
@@ -351,19 +358,45 @@ const sizes = (i: number) =>
       opacity: 1;
       transform: none;
     }
-    .film .gallery__item:is(:hover, :focus-visible) :global(img) {
-      transform: scale(1.05);
+    .gallery .gallery__item:is(:hover, :focus-visible) :global(img) {
+      transform: scale(1.045);
     }
   }
-  @media (width>48rem) {
-    .film:has(a:is(:hover, :focus-visible)) li {
-      flex-grow: 1;
+  @media (width > 48rem) and (hover: hover) {
+    /* Each panel is three strips wide. Its neighbours cover two strips, so the
+       moving edges never resize an image or change the page layout. */
+    .film {
+      position: relative;
+      overflow: clip;
+      margin-left: calc(-1 * var(--gutter));
+      --slide: 0.52s cubic-bezier(0.22, 0.8, 0.2, 1);
     }
-    .film:has(a:is(:hover, :focus-visible)) li:has(a:is(:hover, :focus-visible)) {
-      flex-grow: 3.6;
+    .film li {
+      position: absolute;
+      inset-block: 0;
+      left: calc(100% * var(--index) / (var(--count) + 2));
+      width: calc(300% / (var(--count) + 2));
+      padding-left: var(--gutter);
+      background: var(--bg);
+      transition: transform var(--slide);
+    }
+    .film [data-open] ~ li {
+      transform: translateX(calc(200% / 3));
+    }
+    .film .gallery__item :global(img) {
+      transition: transform var(--slide);
+    }
+    .film li:not([data-open]) :global(img) {
+      transform: translateX(var(--crop, -33.333%));
+    }
+    .film :global(img[src*='rfp25-guitar-lights']) {
+      --crop: -16%;
+    }
+    .film :global(img[src*='rfp25-vocals-smile']) {
+      --crop: -44%;
     }
   }
-  @media (width<=48rem) {
+  @media (width <= 48rem), (hover: none) {
     .film {
       height: auto;
       overflow: auto;
@@ -372,9 +405,8 @@ const sizes = (i: number) =>
       scrollbar-color: var(--muted) transparent;
       padding-bottom: 0.75rem;
     }
-    .film li,
-    .film li:first-child {
-      flex: 0 0 82%;
+    .film li {
+      flex: 0 0 min(82%, 25rem);
       aspect-ratio: 4/5;
       scroll-snap-align: center;
     }
@@ -419,6 +451,7 @@ const sizes = (i: number) =>
     height: 100%;
     overflow: hidden;
     background: var(--panel);
+    animation: none;
   }
 
   .gallery__item :global(picture),

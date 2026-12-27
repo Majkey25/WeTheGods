@@ -2,6 +2,7 @@
 import { Picture, getImage } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import SectionHead from './SectionHead.astro';
+import Lineup from './Lineup.astro';
 import { dict, pageUrl, type Lang } from '../i18n';
 
 interface Props {
@@ -34,24 +35,24 @@ const facts = [
 ];
 
 const PHOTO_WIDTHS = [320, 480, 640, 960];
+const lineup = (await getCollection('members'))
+  .sort((a, b) => a.id.localeCompare(b.id))
+  .map(({ data }) => ({ ...data, role: pick(data.role_en, data.role_cs) }));
 const members = compact
   ? []
   : await Promise.all(
-      (await getCollection('members'))
-        .sort((a, b) => a.id.localeCompare(b.id))
-        .map(async ({ data }) => {
-          // Small copies for the glitch layers; same settings as a srcset entry, so the file is shared.
-          const [avif, webp] = await Promise.all(
-            (['avif', 'webp'] as const).map((format) =>
-              getImage({ src: data.photo, width: 480, format }),
-            ),
-          );
-          return {
-            ...data,
-            role: pick(data.role_en, data.role_cs),
-            layers: `image-set(url("${avif.src}") type("image/avif"), url("${webp.src}") type("image/webp"))`,
-          };
-        }),
+      lineup.map(async (data) => {
+        // Small copies for the glitch layers; same settings as a srcset entry, so the file is shared.
+        const [avif, webp] = await Promise.all(
+          (['avif', 'webp'] as const).map((format) =>
+            getImage({ src: data.photo, width: 480, format }),
+          ),
+        );
+        return {
+          ...data,
+          layers: `image-set(url("${avif.src}") type("image/avif"), url("${webp.src}") type("image/webp"))`,
+        };
+      }),
     );
 ---
 
@@ -61,13 +62,18 @@ const members = compact
       id="about-title"
       title={t.about.heading}
       as={compact ? 'h2' : 'h1'}
-      more={compact ? { href: pageUrl(lang, 'about'), label: t.more.about } : undefined}
+      more={
+        compact
+          ? { href: pageUrl(lang, 'about'), label: pick('Our story', 'Náš příběh') }
+          : undefined
+      }
     />
 
     {compact ? (
-      <p class="about__lead about__lead--teaser fx" data-reveal>
-        {pick(about.lead_en, about.lead_cs)}
-      </p>
+      <div class="band" data-reveal>
+        <p class="about__lead">{pick(about.lead_en, about.lead_cs)}</p>
+        {lineup.length > 0 && <Lineup members={lineup} label={t.about.members} />}
+      </div>
     ) : (
       <div class="about">
         <div class="about__text">
@@ -144,8 +150,22 @@ const members = compact
     letter-spacing: -0.01em;
   }
 
-  .about__lead--teaser {
-    max-width: 38ch;
+  .band {
+    display: grid;
+    align-items: center;
+    gap: clamp(2rem, 5vw, 5.5rem);
+  }
+  .band .about__lead {
+    text-wrap: balance;
+    max-width: 36ch;
+  }
+  @media (width > 54rem) {
+    .band {
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
+    .band .about__lead {
+      font-size: clamp(1.7rem, 2.85vw, 2.8rem);
+    }
   }
 
   .about__body {

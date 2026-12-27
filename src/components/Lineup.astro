@@ -1,0 +1,174 @@
+---
+import { Picture } from 'astro:assets';
+
+interface Props {
+  members: { name: string; role: string; photo: ImageMetadata }[];
+  label: string;
+}
+
+const { members, label } = Astro.props;
+---
+
+<div class="lineup" role="group" aria-label={label}>
+  {members.map((m, i) => (
+    <button
+      class="portrait"
+      type="button"
+      disabled
+      aria-pressed={i === 0}
+      aria-label={`${m.name}, ${m.role}`}
+    >
+      <Picture
+        src={m.photo}
+        alt=""
+        formats={['avif']}
+        fallbackFormat="webp"
+        widths={[320, 480, 640]}
+        sizes="(width > 54rem) 25vw, 48vw"
+        loading="lazy"
+      />
+    </button>
+  ))}
+  <div class="credits" aria-live="polite">
+    {members.map((m, i) => (
+      <p hidden={i !== 0}>
+        <strong>{m.name}</strong>
+        <span class="label">{m.role}</span>
+      </p>
+    ))}
+  </div>
+</div>
+
+<script>
+  const portraits = document.querySelectorAll<HTMLButtonElement>('.portrait');
+  const credits = document.querySelectorAll<HTMLElement>('.credits p');
+  portraits.forEach((button, index) => {
+    button.disabled = false;
+    const select = () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      portraits.forEach((item, i) => {
+        item.setAttribute('aria-pressed', String(i === index));
+        credits[i]!.hidden = i !== index;
+      });
+    };
+    button.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') select();
+    });
+    button.addEventListener('focus', select);
+    button.addEventListener('click', select);
+  });
+</script>
+
+<style>
+  .lineup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(0.25rem, 0.6vw, 0.6rem);
+    --step: clamp(0.8rem, 2vw, 2rem);
+    padding-top: var(--step);
+    min-width: 0;
+  }
+  .portrait {
+    flex: 1;
+    position: relative;
+    min-width: 0;
+    height: clamp(14rem, 27vw, 27rem);
+    overflow: hidden;
+    background: var(--panel);
+    transition: transform 0.46s var(--ease);
+  }
+  :global(html:not(.js)) .portrait {
+    cursor: default;
+    transform: none;
+  }
+  :global(html:not(.js)) .credits p[hidden] {
+    visibility: visible;
+  }
+  :global(html:not(.js)) .credits p {
+    grid-area: auto;
+    margin-bottom: 0.8rem;
+  }
+  .portrait:nth-child(even) {
+    top: calc(-1 * var(--step));
+  }
+  .portrait :global(picture) {
+    height: 100%;
+    content-visibility: auto;
+  }
+  .portrait :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%;
+    opacity: 0.64;
+    transform: scale(1.09);
+    transition:
+      transform 0.65s var(--ease),
+      opacity 0.32s;
+  }
+  .portrait:nth-child(3) :global(img) {
+    object-position: 40% center;
+  }
+  .portrait:nth-child(4) :global(img) {
+    object-position: 54% center;
+  }
+  .portrait::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 4px;
+    background: var(--ch-a);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s var(--ease);
+  }
+  .portrait[aria-pressed='true'] {
+    transform: translateY(calc(-0.4 * var(--step)));
+  }
+  .portrait[aria-pressed='true'] :global(img) {
+    opacity: 1;
+    transform: none;
+  }
+  .portrait:enabled[aria-pressed='true']::after {
+    transform: scaleX(1);
+  }
+  .credits {
+    flex: 0 0 100%;
+    display: grid;
+    align-items: start;
+    padding-top: 1rem;
+  }
+  .credits p,
+  .credits p[hidden] {
+    grid-area: 1/1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    justify-content: space-between;
+  }
+  .credits p[hidden] {
+    visibility: hidden;
+  }
+  .credits strong {
+    font: 600 clamp(1.65rem, 2.65vw, 2.65rem)/1.05 var(--font-display);
+  }
+  .credits p:not([hidden]) {
+    animation: credit-in 0.36s var(--ease);
+  }
+  @keyframes credit-in {
+    from {
+      opacity: 0;
+      transform: translateX(-0.75rem);
+    }
+  }
+  @media (width<=35rem) {
+    .credits p {
+      align-items: start;
+      flex-direction: column;
+    }
+    .credits .label {
+      font-size: 0.67rem;
+    }
+  }
+</style>
