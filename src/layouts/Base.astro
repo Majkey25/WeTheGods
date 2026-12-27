@@ -4,6 +4,7 @@ import { getCollection } from 'astro:content';
 import footerPhoto from '../assets/footer-rfp.jpg';
 import '../styles/global.css';
 import Icon from '../components/Icon.astro';
+import Intro from '../components/Intro.astro';
 import Logo from '../components/Logo.astro';
 import { dict, langs, pages, pageUrl, type Lang, type Page } from '../i18n';
 import { logos } from '../logo';
@@ -201,11 +202,7 @@ const ld = about && {
       ))}
     </svg>
 
-    {page === '' && (
-      <div class="intro" aria-hidden="true">
-        <Logo name="mono" rgb class="intro__logo" />
-      </div>
-    )}
+    {page === '' && <Intro />}
 
     <a class="skip" href="#main">
       {t.nav.skip}
@@ -224,19 +221,17 @@ const ld = about && {
             popovertargetaction="hide"
             autofocus
           >
-            {t.nav.close}
+            {t.nav.close} <Icon name="close" />
           </button>
           <ul class="nav__list">
-            {navPages.map((p, i) => (
+            {navPages.map((p) => (
               <li>
                 <a
                   class="nav__link"
                   href={pageUrl(lang, p)}
                   aria-current={p === page ? 'page' : undefined}
                 >
-                  <span class="nav__index" aria-hidden="true">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
+                  <Icon name={p} />
                   {t.nav[p]}
                 </a>
               </li>
@@ -271,7 +266,7 @@ const ld = about && {
             <Icon name="sun" class="theme__icon theme__icon--light" />
           </button>
           <button class="menu-btn label" type="button" popovertarget="nav">
-            {t.nav.menu}
+            {t.nav.menu} <Icon name="menu" />
           </button>
         </div>
       </div>
@@ -494,11 +489,14 @@ const ld = about && {
 
   .nav__list {
     display: flex;
-    gap: clamp(1rem, 2.2vw, 2.25rem);
+    gap: clamp(0.65rem, 1.65vw, 1.8rem);
   }
 
   .nav__link {
-    display: block;
+    display: inline-flex;
+    gap: 0.55rem;
+    align-items: center;
+    white-space: nowrap;
     padding-block: 0.6rem;
     font: 500 0.72rem/1 var(--font-mono);
     letter-spacing: 0.16em;
@@ -512,7 +510,34 @@ const ld = about && {
     text-underline-offset: 0.5em;
   }
 
-  .nav__index,
+  .nav__link :global(svg),
+  .nav__close :global(svg),
+  .menu-btn :global(svg) {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    transition:
+      transform 0.35s var(--ease),
+      color 0.2s;
+  }
+  .nav__link:is(:hover, :focus-visible) :global(svg) {
+    color: var(--ch-a-text);
+    transform: translateY(-2px);
+  }
+
+  .nav__list li:first-child .nav__link:is(:hover, :focus-visible) :global(svg) {
+    transform: rotate(120deg);
+  }
+  @media (60rem < width <= 70rem) {
+    .nav__link {
+      letter-spacing: 0.08em;
+      gap: 0.32rem;
+    }
+    .header__bar {
+      gap: 1rem;
+    }
+  }
+
   .nav__social {
     display: none;
   }
@@ -640,6 +665,7 @@ const ld = about && {
 
     .menu-btn {
       display: inline-flex;
+      gap: 0.4rem;
     }
 
     .header__tools {
@@ -665,7 +691,9 @@ const ld = about && {
     }
 
     .nav__close {
-      display: block;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
       min-height: 2.75rem;
       margin-left: auto;
       color: var(--fg);
@@ -677,13 +705,11 @@ const ld = about && {
       margin-top: 2rem;
     }
 
-    .nav__index {
-      display: inline-block;
-      width: 2.75rem;
-      font: 500 0.75rem/1 var(--font-mono);
-      letter-spacing: 0.1em;
+    .nav__link :global(svg) {
+      width: 1.55rem;
+      height: 1.55rem;
       color: var(--muted);
-      vertical-align: 0.9em;
+      margin-right: 0.5rem;
     }
 
     .nav__link[aria-current] {
@@ -718,6 +744,27 @@ const ld = about && {
     }
   }
 
+  @media (width<=24rem) {
+    .header__bar {
+      gap: 0.5rem;
+    }
+    .header__logo {
+      width: clamp(4rem, 24vw, 6rem);
+    }
+    .menu-btn {
+      font-size: 0;
+      gap: 0;
+      min-width: 2rem;
+      justify-content: center;
+    }
+    .menu-btn :global(svg) {
+      width: 1.35rem;
+      height: 1.35rem;
+    }
+    .header__tools {
+      gap: 0.6rem;
+    }
+  }
   .footer {
     position: relative;
     isolation: isolate;

@@ -1,0 +1,23 @@
+---
+import { Picture } from 'astro:assets';
+
+interface Props {
+  cover: ImageMetadata;
+  alt: string;
+  preload?: boolean;
+}
+
+const { cover, alt, preload = false } = Astro.props;
+---
+
+{/* The sleeves, single thumbnails and preloaded dialogs reuse one responsive image per release. */}
+<Picture
+  src={cover}
+  formats={['avif']}
+  fallbackFormat="webp"
+  widths={[400, 700]}
+  sizes="(width > 30rem) 400px, 85vw"
+  alt={alt}
+  loading={preload ? 'eager' : 'lazy'}
+  fetchpriority="low"
+/>

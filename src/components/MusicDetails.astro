@@ -1,5 +1,5 @@
 ---
-import { Picture } from 'astro:assets';
+import ReleaseCover from './ReleaseCover.astro';
 import type { getMusicCatalog } from '../content';
 import { dict, pageUrl, type Lang } from '../i18n';
 import Icon from './Icon.astro';
@@ -66,15 +66,10 @@ const panels = [
     <article data-music-panel={id} hidden>
       <div class="music-detail__layout">
         <div class="music-detail__artwork">
-          <Picture
-            src={release.cover}
-            formats={['avif']}
-            fallbackFormat="webp"
-            widths={[400, 700]}
-            sizes="(width > 48rem) 420px, (width > 30rem) 400px, 85vw"
+          <ReleaseCover
+            cover={release.cover}
             alt={`${t.music.cover}: ${release.title} — WeTheGods`}
-            loading="eager"
-            fetchpriority="low"
+            preload
           />
           <a
             class="btn out music-detail__listen"

@@ -14,6 +14,7 @@ interface Props {
 const { lang, compact = false } = Astro.props;
 const t = dict[lang];
 const videos = await getVideos();
+const featured = compact ? videos.slice(0, 3) : videos;
 const { youtube } = await getSettings();
 ---
 
@@ -32,62 +33,81 @@ const { youtube } = await getSettings();
         {t.videos.privacyLink}
       </a>
     </p>
-    <ul class="videos" data-reveal>
-      {(compact ? videos.slice(0, 1) : videos).map((v, i) => (
-        <li class:list={['video', { 'video--feature': i === 0 }]}>
-          <a
-            class="yt fx-img"
-            href={`https://www.youtube.com/watch?v=${v.youtube}`}
-            data-yt={v.youtube}
-            data-title={v.title}
-            rel="noopener"
-            target="_blank"
-            aria-label={`${t.videos.play}: ${v.title}`}
-          >
-            {typeof v.thumb === 'string' ? (
-              <Picture
-                src={v.thumb}
-                inferSize
-                formats={['avif']}
-                fallbackFormat="webp"
-                widths={i === 0 ? [640, 960, 1280, 1920] : [480, 640, 960]}
-                sizes={
-                  i === 0
-                    ? '(width > 56rem) 90vw, 100vw'
-                    : '(width > 56rem) 45vw, (width > 40rem) 50vw, 100vw'
-                }
-                alt=""
-                loading={!compact && i === 0 ? 'eager' : 'lazy'}
-                fetchpriority={!compact && i === 0 ? 'high' : 'auto'}
-              />
-            ) : (
-              <Picture
-                src={v.thumb}
-                formats={['avif']}
-                fallbackFormat="webp"
-                widths={i === 0 ? [640, 960, 1280, 1920] : [480, 640, 960]}
-                sizes={
-                  i === 0
-                    ? '(width > 56rem) 90vw, 100vw'
-                    : v.thumb.width * 9 <= v.thumb.height * 16
-                      ? '(width > 56rem) 45vw, (width > 40rem) 50vw, 100vw'
-                      : '(width > 56rem) 45vw, 100vw'
-                }
-                alt=""
-                loading={!compact && i === 0 ? 'eager' : 'lazy'}
-                fetchpriority={!compact && i === 0 ? 'high' : 'auto'}
-              />
-            )}
-            <span class="yt__play" aria-hidden="true" />
-          </a>
-          <p class="video__caption">
-            <span class="video__title fx">{v.title}</span>
-            <span class="label">{v.year}</span>
-          </p>
-        </li>
-      ))}
-    </ul>
+    <div class:list={{ cinema: compact && featured.length > 1 }}>
+      <ul class:list={['videos', { screen: compact }]} data-reveal>
+        {featured.map((v, i) => (
+          <li hidden={compact && i > 0} class:list={['video', { 'video--feature': i === 0 }]}>
+            <a
+              class="yt fx-img"
+              href={`https://www.youtube.com/watch?v=${v.youtube}`}
+              data-yt={v.youtube}
+              data-title={v.title}
+              rel="noopener"
+              target="_blank"
+              aria-label={`${t.videos.play}: ${v.title}`}
+            >
+              {typeof v.thumb === 'string' ? (
+                <Picture
+                  src={v.thumb}
+                  inferSize
+                  formats={['avif']}
+                  fallbackFormat="webp"
+                  widths={compact || i === 0 ? [640, 960, 1280, 1920] : [480, 640, 960]}
+                  sizes={
+                    compact && featured.length > 1
+                      ? '(width > 58rem) 65vw, 100vw'
+                      : i === 0
+                        ? '(width > 56rem) 90vw, 100vw'
+                        : '(width > 56rem) 45vw, (width > 40rem) 50vw, 100vw'
+                  }
+                  alt=""
+                  loading={!compact && i === 0 ? 'eager' : 'lazy'}
+                  fetchpriority={!compact && i === 0 ? 'high' : 'auto'}
+                />
+              ) : (
+                <Picture
+                  src={v.thumb}
+                  formats={['avif']}
+                  fallbackFormat="webp"
+                  widths={compact || i === 0 ? [640, 960, 1280, 1920] : [480, 640, 960]}
+                  sizes={
+                    compact && featured.length > 1
+                      ? '(width > 58rem) 65vw, 100vw'
+                      : i === 0
+                        ? '(width > 56rem) 90vw, 100vw'
+                        : v.thumb.width * 9 <= v.thumb.height * 16
+                          ? '(width > 56rem) 45vw, (width > 40rem) 50vw, 100vw'
+                          : '(width > 56rem) 45vw, 100vw'
+                  }
+                  alt=""
+                  loading={!compact && i === 0 ? 'eager' : 'lazy'}
+                  fetchpriority={!compact && i === 0 ? 'high' : 'auto'}
+                />
+              )}
+              <span class="yt__play" aria-hidden="true">
+                <Icon name="play" />
+              </span>
+            </a>
+            <p class="video__caption">
+              <span class="video__title fx">{v.title}</span>
+              <span class="label">{v.year}</span>
+            </p>
+          </li>
+        ))}
+      </ul>
 
+      {compact && videos.length > 1 && (
+        <div class="reel" role="group" aria-label={t.videos.heading}>
+          {featured.map((v, i) => (
+            <button type="button" class="cut" aria-pressed={i === 0}>
+              <span class="label">{String(i + 1).padStart(2, '0')}</span>
+              <span>{v.title}</span>
+              <Icon name="videos" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
     {!compact && (
       <a class="btn btn--red out videos__more" href={youtube} rel="noopener" target="_blank">
         {t.videos.more}
@@ -117,9 +137,114 @@ const { youtube } = await getSettings();
       frame.focus();
     });
   });
+
+  const cuts = document.querySelectorAll<HTMLButtonElement>('.cut');
+  const clips = document.querySelectorAll<HTMLElement>('.screen .video');
+  cuts.forEach((cut, i) => {
+    cut.addEventListener('click', () => {
+      if (cut.getAttribute('aria-pressed') === 'true') return;
+      // A hidden iframe would keep playing the previous track.
+      active?.frame.replaceWith(active.link);
+      active = undefined;
+      cuts.forEach((button, j) => {
+        button.setAttribute('aria-pressed', String(i === j));
+        clips[j]!.hidden = i !== j;
+      });
+    });
+  });
 </script>
 
 <style>
+  .reel {
+    display: none;
+  }
+  :global(.js) .screen {
+    grid-template-columns: 1fr;
+  }
+  :global(html:not(.js)) .screen .video[hidden] {
+    display: block;
+  }
+  :global(.js) .screen:has(.video:nth-child(2)) .video__caption {
+    display: none;
+  }
+  :global(.js) .reel {
+    display: flex;
+    gap: clamp(0.6rem, 2vw, 2rem);
+    margin-top: 1rem;
+  }
+  .cut {
+    flex: 1;
+    position: relative;
+    display: flex;
+    gap: 0.85rem;
+    align-items: center;
+    text-align: left;
+    border-top: 1px solid var(--line);
+    padding-block: 1.1rem;
+    color: var(--muted);
+    font: 500 clamp(1.2rem, 2vw, 1.8rem)/1.1 var(--font-display);
+    transition: color 0.25s;
+  }
+  .cut::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 2px;
+    transform: scaleX(0);
+    transform-origin: left;
+    background: var(--fg);
+    transition: transform 0.5s var(--ease);
+  }
+  .cut :global(svg) {
+    margin-left: auto;
+    width: 1.35rem;
+    flex: none;
+  }
+  .cut:is(:hover, :focus-visible, [aria-pressed='true']) {
+    color: var(--fg);
+  }
+  .cut[aria-pressed='true']::before {
+    transform: scaleX(1);
+  }
+  .cut[aria-pressed='true'] :global(svg) {
+    color: var(--ch-a-text);
+  }
+  @media (width>58rem) {
+    :global(.js) .cinema {
+      display: grid;
+      grid-template-columns: minmax(0, 2.4fr) minmax(16rem, 1fr);
+      gap: clamp(1.5rem, 3vw, 3rem);
+    }
+    :global(.js) .cinema .reel {
+      margin: 0;
+      flex-direction: column;
+      gap: 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .cut {
+      font-size: clamp(1.1rem, 1.8vw, 1.65rem);
+    }
+  }
+  @media (width<=44rem) {
+    :global(.js) .reel {
+      flex-direction: column;
+      gap: 0;
+    }
+    .cut {
+      padding-block: 1rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .screen .video:not([hidden]) .yt {
+      animation: projection 0.55s var(--ease);
+    }
+  }
+  @keyframes projection {
+    from {
+      opacity: 0.5;
+      transform: translateY(0.55rem);
+    }
+  }
   .video-privacy {
     margin-bottom: 1.5rem;
     color: var(--muted);
@@ -157,6 +282,9 @@ const { youtube } = await getSettings();
   }
 
   .yt__play {
+    display: grid;
+    place-items: center;
+    color: #fff;
     position: absolute;
     top: 50%;
     left: 50%;
@@ -172,26 +300,15 @@ const { youtube } = await getSettings();
       scale 0.3s var(--ease);
   }
 
-  .yt__play::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    width: 0;
-    height: 0;
-    border-block: 0.6em solid transparent;
-    border-left: 1em solid #fff;
-    translate: 12% 0;
+  .yt__play :global(svg) {
+    width: 56%;
   }
 
   .yt:hover .yt__play {
     border-color: #fff;
     background: #fff;
     scale: 1.08;
-  }
-
-  .yt:hover .yt__play::after {
-    border-left-color: #0a0a0b;
+    color: #0a0a0b;
   }
 
   .video__caption {

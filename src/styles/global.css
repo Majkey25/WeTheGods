@@ -481,7 +481,6 @@ main > .section:first-child {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: var(--bg);
   /* The fade animates only opacity, so it stays on the compositor. A separate step hides the
      finished overlay, so it never blocks input even if the script that removes it fails. */
   animation:
@@ -494,6 +493,7 @@ main > .section:first-child {
 }
 
 .intro::before {
+  z-index: 1;
   content: '';
   position: absolute;
   inset: 0;
@@ -576,18 +576,12 @@ main > .section:first-child {
     opacity: 1;
     transform: scale(1);
   }
-  70% {
+  61.99% {
+    opacity: 1;
     transform: scale(1);
   }
-  77% {
-    transform: scale(1.1, 0.02);
-  }
-  84% {
-    transform: scale(0.002, 0.02);
-    opacity: 1;
-  }
+  62%,
   100% {
-    transform: scale(0);
     opacity: 0;
   }
 }

@@ -27,12 +27,27 @@ function setup() {
   const first = Object.assign(new VideoElement(), { dataset: { yt: 'aaaaaaaaaaa' } });
   const second = Object.assign(new VideoElement(), { dataset: { yt: 'bbbbbbbbbbb' } });
   const cards: VideoElement[] = [first, second];
+  const clips = [{ hidden: false }, { hidden: true }];
+  const cuts = clips.map(({ hidden }) => {
+    let pressed = String(!hidden);
+    return Object.assign(new EventTarget(), {
+      getAttribute: () => pressed,
+      setAttribute: (_name: string, value: string) => {
+        pressed = value;
+      },
+    });
+  });
   const document = {
-    querySelectorAll: (selector: string) => (selector === '.yt' ? [first, second] : []),
+    querySelectorAll: (selector: string) => {
+      if (selector === '.yt') return [first, second];
+      if (selector === '.cut') return cuts;
+      if (selector === '.screen .video') return clips;
+      return [];
+    },
     createElement: () => new VideoElement(),
   };
   runInNewContext(outputText, { document });
-  return { first, second, cards, focused: () => focused };
+  return { first, second, cards, cuts, clips, focused: () => focused };
 }
 
 function click(link: EventTarget, options: MouseEventInit = {}) {
@@ -40,6 +55,28 @@ function click(link: EventTarget, options: MouseEventInit = {}) {
   link.dispatchEvent(event);
   return event;
 }
+
+test('switching home clips removes the active player without loading the next one', () => {
+  const { first, second, cards, cuts, clips } = setup();
+  click(first);
+  const player = cards[0];
+  click(cuts[0]!);
+  assert.equal(cards[0], player);
+  click(cuts[1]!);
+  assert.deepEqual(cards, [first, second]);
+  assert.deepEqual(
+    clips.map((clip) => clip.hidden),
+    [true, false],
+  );
+  assert.deepEqual(
+    cuts.map((cut) => cut.getAttribute()),
+    ['false', 'true'],
+  );
+  click(second);
+  assert.notEqual(cards[1], second);
+  click(cuts[0]!);
+  assert.deepEqual(cards, [first, second]);
+});
 
 test('modified clicks leave navigation and the current player alone', () => {
   const { first, second, cards } = setup();

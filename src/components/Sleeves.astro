@@ -1,0 +1,472 @@
+---
+import ReleaseCover from './ReleaseCover.astro';
+import Icon from './Icon.astro';
+import type { getMusicCatalog } from '../content';
+import { dict, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  releases: Awaited<ReturnType<typeof getMusicCatalog>>;
+}
+
+const { lang, releases: records } = Astro.props;
+const t = dict[lang];
+const cs = lang === 'cs';
+const middle = Math.floor(records.length / 2);
+---
+
+{records[0] && (
+  <div class="deck" data-reveal role="group" aria-label={t.music.heading}>
+    <div class="rack">
+      {records.map((record, i) => (
+        <div
+          class="sleeve"
+          data-slot={i < records.length - middle ? i : i - records.length}
+          data-title={record.title}
+          data-meta={`${t.music.kinds[record.type]} · ${record.date.slice(0, 4)}`}
+        >
+          <a
+            href={record.link}
+            data-music-open={record.detailId}
+            aria-haspopup="dialog"
+            aria-controls="music-details"
+            rel="noopener"
+            target="_blank"
+            aria-label={`${t.music.details}: ${record.title}`}
+          >
+            <ReleaseCover cover={record.cover} alt={record.title} />
+          </a>
+        </div>
+      ))}
+    </div>
+    <div class="selector">
+      {records.length > 1 && (
+        <button type="button" data-prev aria-label={cs ? 'Předchozí nahrávka' : 'Previous release'}>
+          <Icon name="arrow-left" />
+        </button>
+      )}
+      <div class="selection" aria-live="polite" aria-atomic="true">
+        <h3>{records[0].title}</h3>
+        <span class="label">
+          {t.music.kinds[records[0].type]} · {records[0].date.slice(0, 4)} · 01 /{' '}
+          {String(records.length).padStart(2, '0')}
+        </span>
+      </div>
+      {records.length > 1 && (
+        <button type="button" data-next aria-label={cs ? 'Další nahrávka' : 'Next release'}>
+          <Icon name="arrow-right" />
+        </button>
+      )}
+    </div>
+    {records.map((record, i) => (
+      <div class="release" hidden={i !== 0}>
+        <a
+          class="btn"
+          href={record.link}
+          data-music-open={record.detailId}
+          aria-haspopup="dialog"
+          aria-controls="music-details"
+          rel="noopener"
+          target="_blank"
+        >
+          <Icon name="music" />
+          {record.song ? t.music.songDetails : t.music.details}
+        </a>
+        <a class="btn out" href={record.link} target="_blank" rel="noopener">
+          {t.music.listen}
+          <Icon name="arrow-up-right" class="out__icon" />
+        </a>
+        <ul class="platforms">
+          {record.platforms.map((p) => (
+            <li>
+              <a class="label ulink out" href={p.url} rel="noopener" target="_blank">
+                {p.name}
+                <Icon name="arrow-up-right" class="out__icon" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+)}
+
+<script>
+  const deck = document.querySelector<HTMLElement>('.deck');
+  if (deck) {
+    const rack = deck.querySelector<HTMLElement>('.rack')!;
+    const items = [...rack.querySelectorAll<HTMLElement>('.sleeve')];
+    const label = deck.querySelector<HTMLElement>('.selection h3')!;
+    const counter = deck.querySelector<HTMLElement>('.selection .label')!;
+    const count = items.length;
+    const releases = deck.querySelectorAll<HTMLElement>('.release');
+    const middle = Math.floor(count / 2);
+    let current = 0;
+    function select(index: number) {
+      const moveFocus =
+        rack.contains(document.activeElement) ||
+        releases[current]?.contains(document.activeElement);
+      current = (index + count) % count;
+      items.forEach((item, i) => {
+        item.dataset.slot = String(((i - current + middle + count) % count) - middle);
+        item.querySelector('a')!.tabIndex = i === current ? 0 : -1;
+        releases[i]!.hidden = i !== current;
+      });
+      label.textContent = items[current]!.dataset.title ?? '';
+      counter.textContent =
+        items[current]!.dataset.meta +
+        ' · ' +
+        [current + 1, count].map((n) => String(n).padStart(2, '0')).join(' / ');
+      if (moveFocus) items[current]?.querySelector('a')?.focus({ preventScroll: true });
+    }
+    select(0);
+    deck.querySelector('[data-prev]')?.addEventListener('click', () => select(current - 1));
+    deck.querySelector('[data-next]')?.addEventListener('click', () => select(current + 1));
+    deck.addEventListener('keydown', (event) => {
+      if (count < 2 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        select(event.key === 'Home' ? 0 : count - 1);
+      }
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        select(current + (event.key === 'ArrowRight' ? 1 : -1));
+      }
+    });
+    // One release per horizontal trackpad gesture. Leave vertical scrolling and zoom alone.
+    let wheelEnd = -Infinity;
+    rack.addEventListener(
+      'wheel',
+      (event) => {
+        if (!event.cancelable || count < 2 || event.ctrlKey || event.metaKey) return;
+        const delta = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
+        if (!delta || (!event.shiftKey && Math.abs(delta) <= Math.abs(event.deltaY))) return;
+        event.preventDefault();
+        if (event.timeStamp - wheelEnd > 180) select(current + Math.sign(delta));
+        wheelEnd = event.timeStamp;
+      },
+      { passive: false },
+    );
+    let drag: { id: number; x: number; y: number } | undefined;
+    let swiped = false;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const reset = () => {
+      drag = undefined;
+      rack.style.removeProperty('--pull');
+      rack.classList.remove('dragging');
+    };
+    reduced.addEventListener('change', reset);
+    window.addEventListener('blur', reset);
+    rack.addEventListener('dragstart', (e) => e.preventDefault());
+    rack.addEventListener('pointerdown', (e) => {
+      swiped = false;
+      drag =
+        e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
+    });
+    // As in the gallery, cancel a horizontal fling before Chromium consumes the next tap.
+    rack.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!drag || !e.cancelable || e.touches.length !== 1) return;
+        const { clientX, clientY } = e.touches[0];
+        if (Math.abs(clientX - drag.x) > Math.abs(clientY - drag.y)) e.preventDefault();
+      },
+      { passive: false },
+    );
+    rack.addEventListener('pointermove', (e) => {
+      if (count < 2 || !drag || drag.id !== e.pointerId || reduced.matches) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) <= Math.max(6, Math.abs(e.clientY - drag.y))) return;
+      if (e.pointerType === 'mouse' && !rack.hasPointerCapture(e.pointerId))
+        rack.setPointerCapture(e.pointerId);
+      rack.classList.add('dragging');
+      rack.style.setProperty('--pull', `${Math.max(-90, Math.min(90, dx * 0.6))}px`);
+    });
+    rack.addEventListener('pointercancel', reset);
+    window.addEventListener('pointerup', (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y;
+      reset();
+      if (count > 1 && Math.abs(dx) > Math.max(32, Math.abs(dy))) {
+        swiped = true;
+        select(current + (dx < 0 ? 1 : -1));
+      }
+    });
+    // Clicking a side cover brings it forward. Keep modified links and the active album's dialog native.
+    rack.addEventListener(
+      'click',
+      (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        const item = e.target instanceof Element && e.target.closest<HTMLElement>('.sleeve');
+        if ((swiped && e.detail) || (item && item.dataset.slot !== '0')) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (item && !swiped) select(items.indexOf(item));
+        }
+        swiped = false;
+      },
+      true,
+    );
+  }
+</script>
+
+<style>
+  .deck {
+    --size: clamp(15rem, min(31vw, 45svh), 25rem);
+    width: 100%;
+    position: relative;
+    isolation: isolate;
+    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+    justify-items: center;
+    gap: clamp(1rem, 3svh, 2.2rem);
+  }
+  .rack {
+    position: relative;
+    width: 100%;
+    height: var(--size);
+    display: grid;
+    place-items: center;
+    perspective: calc(var(--size) * 4);
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+  }
+  .rack.dragging .sleeve {
+    translate: var(--pull) 0;
+    transition: none;
+    cursor: grabbing;
+  }
+  .sleeve {
+    --pos: 0;
+    position: absolute;
+    width: var(--size);
+    aspect-ratio: 1;
+    z-index: 3;
+    transform: translateX(calc(var(--pos) * 98%)) translateZ(var(--depth, 0px))
+      rotateY(calc(var(--pos) * -32deg)) rotateZ(calc(var(--pos) * 5deg));
+    transition:
+      translate 0.5s var(--ease),
+      transform 0.75s cubic-bezier(0.22, 0.85, 0.19, 1),
+      opacity 0.5s var(--ease);
+  }
+  [data-slot='1'] {
+    --pos: 1;
+  }
+  [data-slot='-1'] {
+    --pos: -1;
+  }
+  [data-slot='2'] {
+    --pos: 1.9;
+  }
+  [data-slot='-2'] {
+    --pos: -1.9;
+  }
+  .sleeve:not([data-slot='0']) {
+    --depth: calc(var(--size) * -0.88);
+    z-index: 2;
+    opacity: 0.74;
+  }
+  .sleeve:is([data-slot='2'], [data-slot='-2']) {
+    --depth: calc(var(--size) * -1.6);
+    z-index: 1;
+    opacity: 0.52;
+  }
+  .sleeve a {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    background: var(--panel);
+    box-shadow:
+      0 0.25rem 0.25rem #0005,
+      0 1.5rem 2rem -1rem #0009;
+    transition: transform 0.55s var(--ease);
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .sleeve a::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(112deg, transparent 30%, #fff3 50%, transparent 70%);
+      transform: translateX(-110%);
+    }
+    .rack:not(.dragging) .sleeve a:hover::before {
+      transform: translateX(110%);
+      transition: transform 0.75s var(--ease);
+    }
+  }
+  .sleeve a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #0006, #fff5 0.45%, #fff1 0.9%, #0004 1.3%, transparent 2%);
+    box-shadow: inset 0 0 0 1px #fff3;
+  }
+  .sleeve :global(img) {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  .sleeve :global(picture) {
+    display: block;
+  }
+  .selector {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+  }
+  .selection {
+    display: grid;
+    justify-items: center;
+    gap: 0.45rem;
+    width: min(45vw, 30rem);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  .selection h3 {
+    font: 600 clamp(1.3rem, 2.25vw, 2.5rem)/1 var(--font-display);
+  }
+  .selection .label {
+    font-size: 0.68rem;
+  }
+  .selector button {
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--fg) 45%, transparent);
+    transition:
+      background 0.3s,
+      color 0.3s;
+  }
+  .selector button :global(svg) {
+    width: 1.4rem;
+    transition: transform 0.28s var(--ease);
+  }
+  .selector button:is(:hover, :focus-visible) {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  @media (hover: hover) {
+    .rack .sleeve:hover {
+      opacity: 1;
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .rack:not(.dragging) .sleeve a:hover {
+      transform: translateY(-3%) rotate(-2deg);
+    }
+  }
+  @media (width <= 48rem) {
+    .deck {
+      --size: min(58vw, 21rem);
+    }
+    .selector {
+      gap: 0.5rem;
+    }
+    .selector button {
+      width: 2.8rem;
+      height: 2.8rem;
+    }
+    .selection {
+      width: min(55vw, calc(100vw - 9.5rem));
+    }
+  }
+
+  .sleeve:not(
+    [data-slot='0'],
+    [data-slot='1'],
+    [data-slot='-1'],
+    [data-slot='2'],
+    [data-slot='-2']
+  ) {
+    visibility: hidden;
+  }
+  .release:not([hidden]),
+  .platforms {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .platforms {
+    flex-basis: 100%;
+    gap: 0.25rem 1.25rem;
+  }
+  .platforms a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    color: var(--fg);
+  }
+  .release .btn:first-child {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .release .btn:first-child:hover {
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .selector button:hover :global(svg) {
+    transform: translateX(3px);
+  }
+  .selector button:first-child:hover :global(svg) {
+    transform: translateX(-3px);
+  }
+
+  @media (width<=32rem) {
+    .release {
+      width: 100%;
+    }
+    .release .btn {
+      padding-inline: 0.75rem;
+      letter-spacing: 0.07em;
+      font-size: 0.6875rem;
+    }
+    .selection h3 {
+      font-size: 1.15rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .deck.is-in .sleeve {
+      animation: spread 0.85s cubic-bezier(0.22, 0.85, 0.19, 1) backwards;
+    }
+    .release:not([hidden]) {
+      animation: enter 0.35s var(--ease);
+    }
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+  @keyframes spread {
+    from {
+      transform: translateZ(-8rem) rotateY(35deg) rotateZ(-8deg);
+    }
+  }
+  :global(html:not(.js)) .rack {
+    display: flex;
+    overflow: auto;
+    gap: 1rem;
+    height: auto;
+    touch-action: auto;
+  }
+  :global(html:not(.js)) .sleeve {
+    position: relative;
+    flex: none;
+    transform: none;
+    visibility: visible;
+    opacity: 1;
+  }
+  :global(html:not(.js)) .selector {
+    display: none;
+  }
+</style>

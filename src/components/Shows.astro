@@ -78,7 +78,7 @@ const detail = (e: Event) => `${pageUrl(lang, 'shows')}${e.slug}/`;
         <p class="empty__text">{t.shows.emptyText}</p>
         <div class="empty__cta">
           <a class="btn" href={pageUrl(lang, 'contact')}>
-            {t.shows.book}
+            <Icon name="contact" /> {t.shows.book}
           </a>
           <a class="btn btn--red out" href={settings.instagram} rel="noopener" target="_blank">
             {t.shows.follow}

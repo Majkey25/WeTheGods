@@ -1,6 +1,8 @@
 ---
 import { Picture } from 'astro:assets';
 import { getMusicCatalog } from '../content';
+import ReleaseCover from './ReleaseCover.astro';
+import Sleeves from './Sleeves.astro';
 import SectionHead from './SectionHead.astro';
 import MusicDetails from './MusicDetails.astro';
 import TrackList from './TrackList.astro';
@@ -17,11 +19,7 @@ const { lang, compact = false } = Astro.props;
 const t = dict[lang];
 const releases = await getMusicCatalog();
 const [ep, ...singles] = releases;
-const featuredDescription =
-  !compact && ep?.song
-    ? undefined
-    : (ep?.song?.[`description_${lang}`] ?? ep?.[`description_${lang}`]);
-const ReleaseHeading = compact ? 'h3' : 'h2';
+const featuredDescription = ep?.song ? undefined : ep?.[`description_${lang}`];
 const fullDate = (iso: string) =>
   new Intl.DateTimeFormat(t.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
     new Date(`${iso}T12:00:00Z`),
@@ -37,66 +35,70 @@ const fullDate = (iso: string) =>
       more={compact ? { href: pageUrl(lang, 'music'), label: t.more.music } : undefined}
     />
 
-    {ep && (
-      <article class="feature" data-reveal={compact || undefined}>
-        <a
-          class="feature__cover fx-img"
-          href={ep.link}
-          data-music-open={ep.detailId}
-          aria-haspopup="dialog"
-          aria-controls="music-details"
-          aria-label={`${t.music.details}: ${ep.title}`}
-          rel="noopener"
-          target="_blank"
-        >
-          <Picture
-            src={ep.cover}
-            formats={['avif']}
-            fallbackFormat="webp"
-            widths={[400, 700, 1000]}
-            sizes="(width > 56rem) calc((min(100vw - clamp(2.5rem, 8vw, 6rem), 90rem) - clamp(2rem, 5vw, 5rem)) / 2), calc(100vw - clamp(2.5rem, 8vw, 6rem))"
-            alt={`${t.music.cover}: ${ep.title} — WeTheGods`}
-            loading={compact ? 'lazy' : 'eager'}
-            fetchpriority={compact ? 'auto' : 'high'}
-          />
-        </a>
-        <div class="feature__body">
-          <p class="label">
-            {t.music.kinds[ep.type]} · <time datetime={ep.date}>{fullDate(ep.date)}</time>
-          </p>
-          <ReleaseHeading class="feature__title fx">{ep.title}</ReleaseHeading>
-          {featuredDescription && <p class="feature__description">{featuredDescription}</p>}
-          {ep.songs.length > 0 && (
-            <TrackList songs={ep.songs} link={ep.link} lang={lang} showDescriptions={compact} />
-          )}
-          <div class="feature__cta">
-            <a
-              class="btn"
-              href={ep.link}
-              data-music-open={ep.detailId}
-              aria-haspopup="dialog"
-              aria-controls="music-details"
-              rel="noopener"
-              target="_blank"
-            >
-              {t.music.details}
-              <Icon name="arrow-right" />
-            </a>
-            {ep.platforms && (
-              <ul class="platforms">
-                {ep.platforms.map((p) => (
-                  <li>
-                    <a class="label ulink out" href={p.url} rel="noopener" target="_blank">
-                      {p.name}
-                      <Icon name="arrow-up-right" class="out__icon" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
+    {compact ? (
+      <Sleeves releases={releases} lang={lang} />
+    ) : (
+      ep && (
+        <article class="feature">
+          <a
+            class="feature__cover fx-img"
+            href={ep.link}
+            data-music-open={ep.detailId}
+            aria-haspopup="dialog"
+            aria-controls="music-details"
+            aria-label={`${t.music.details}: ${ep.title}`}
+            rel="noopener"
+            target="_blank"
+          >
+            <Picture
+              src={ep.cover}
+              formats={['avif']}
+              fallbackFormat="webp"
+              widths={[400, 700, 1000]}
+              sizes="(width > 56rem) calc((min(100vw - clamp(2.5rem, 8vw, 6rem), 90rem) - clamp(2rem, 5vw, 5rem)) / 2), calc(100vw - clamp(2.5rem, 8vw, 6rem))"
+              alt={`${t.music.cover}: ${ep.title} — WeTheGods`}
+              loading="eager"
+              fetchpriority="high"
+            />
+          </a>
+          <div class="feature__body">
+            <p class="label">
+              {t.music.kinds[ep.type]} · <time datetime={ep.date}>{fullDate(ep.date)}</time>
+            </p>
+            <h2 class="feature__title fx">{ep.title}</h2>
+            {featuredDescription && <p class="feature__description">{featuredDescription}</p>}
+            {ep.songs.length > 0 && (
+              <TrackList songs={ep.songs} link={ep.link} lang={lang} showDescriptions={false} />
             )}
+            <div class="feature__cta">
+              <a
+                class="btn"
+                href={ep.link}
+                data-music-open={ep.detailId}
+                aria-haspopup="dialog"
+                aria-controls="music-details"
+                rel="noopener"
+                target="_blank"
+              >
+                {t.music.details}
+                <Icon name="arrow-right" />
+              </a>
+              {ep.platforms && (
+                <ul class="platforms">
+                  {ep.platforms.map((p) => (
+                    <li>
+                      <a class="label ulink out" href={p.url} rel="noopener" target="_blank">
+                        {p.name}
+                        <Icon name="arrow-up-right" class="out__icon" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
-        </div>
-      </article>
+        </article>
+      )
     )}
 
     {!compact && singles.length > 0 && (
@@ -115,18 +117,7 @@ const fullDate = (iso: string) =>
                 target="_blank"
               >
                 <span class="single__cover">
-                  <Picture
-                    src={r.cover}
-                    formats={['avif']}
-                    fallbackFormat="webp"
-                    widths={[300, 500, 700]}
-                    sizes={
-                      r.cover.width === r.cover.height
-                        ? '(width > 56rem) 22vw, (width > 30rem) 45vw, 50vw'
-                        : '(width > 56rem) 22vw, (width > 30rem) 45vw, 90vw'
-                    }
-                    alt=""
-                  />
+                  <ReleaseCover cover={r.cover} alt="" />
                 </span>
                 <span class="single__title fx">{r.title}</span>
                 <span class="label">
