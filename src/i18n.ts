@@ -59,6 +59,10 @@ const en = {
     book: 'Book the band',
     follow: 'Follow on Instagram',
     past: 'Past shows',
+    archive: 'Archive',
+    lineupLabel: 'Line-up',
+    archiveDescription:
+      'Browse past WeTheGods shows by date, venue and line-up. Follow the band on Instagram for new dates or get in touch about booking.',
     tickets: 'Tickets',
     with: 'with',
     status: {
@@ -239,6 +243,10 @@ const cs: Dict = {
     book: 'Booking',
     follow: 'Sledovat na Instagramu',
     past: 'Proběhlé koncerty',
+    archive: 'Archiv',
+    lineupLabel: 'Sestava',
+    archiveDescription:
+      'V archivu WeTheGods najdete data koncertů, místa a další kapely. Nové termíny oznamujeme na Instagramu. Můžete nám také napsat kvůli bookingu.',
     tickets: 'Vstupenky',
     with: 's',
     status: {

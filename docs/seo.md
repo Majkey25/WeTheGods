@@ -6,7 +6,7 @@ The English site lives at the configured base URL; Czech lives under `cs/`. Titl
 
 `src/data/` is the source for band facts, music, concerts, photography and official profile links. Keep those facts current through Pages CMS. Use the real venue, date, line-up and event description; leave unknown facts blank. A missing start time remains a date, not an invented midnight start. Do not fabricate ticket prices, ratings, reviews, future shows or achievements.
 
-The home, about and music pages share one `MusicGroup` identity. Albums and tracks describe the releases visible on that page, with cover images and official listening links. Physical concert pages use localized `MusicEvent` data linked to the same band. An album becoming available online is not marked as a virtual concert. Structured data describes the content; it does not guarantee a special search result.
+The home, about and music pages share one `MusicGroup` identity. Albums and tracks describe the releases visible on that page, with cover images and official listening links. Only individual pages for upcoming physical events publish event data. A ticket link alone does not establish availability. The daily build moves past dates into the archive, keeps their URLs in the sitemap and removes event markup.
 
 Gallery photos have bilingual descriptions. The about-page photograph reuses its description from the gallery when the same image is selected. Background images and thumbnails whose link already names the video or release intentionally have empty alternative text. Avoid repeating captions or adding keywords to decorative images.
 

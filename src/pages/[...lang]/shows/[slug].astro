@@ -45,7 +45,7 @@ const ld = eventJsonLd(e, url, lang);
   lang={lang}
   page="shows"
   sub={e.slug}
-  title={`${e.name}${e.city ? `, ${e.city}` : ''} · ${date.short} — WeTheGods`}
+  title={`${e.upcoming ? '' : s.archive + ' · '}${e.name}${e.city ? `, ${e.city}` : ''} · ${date.short} — WeTheGods`}
   description={description}
 >
   <article class="section event" aria-labelledby="event-title">
