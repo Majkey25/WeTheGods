@@ -27,6 +27,10 @@ html[data-cut] body::after {
 html[data-cut] .hero__dot {
   animation-iteration-count: 2;
 }
+/* The view timelines follow the page. A hidden overflow container would own them. */
+html[data-cut] .hero {
+  overflow: clip;
+}
 html[data-cut] .header {
   border: 0;
   background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 94%, transparent));
@@ -215,7 +219,7 @@ html[data-cut] .section__head .h2 {
 html[data-cut] .empty {
   position: relative;
   align-content: center;
-  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   padding: clamp(2rem, 6vw, 6rem) 0;
   border: 0;

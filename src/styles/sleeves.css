@@ -88,3 +88,175 @@ html[data-cut='sleeves'] .section:nth-child(odd) {
     width: calc(100% - var(--pad) * 2);
   }
 }
+
+.deck {
+  --size: clamp(15rem, min(31vw, 42svh), 32rem);
+  width: 100%;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  gap: clamp(1rem, 3svh, 2.2rem);
+}
+.rack {
+  position: relative;
+  width: 100%;
+  height: var(--size);
+  display: grid;
+  place-items: center;
+  perspective: calc(var(--size) * 4);
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.rack.dragging .sleeve {
+  translate: var(--pull) 0;
+  transition: none;
+}
+.sleeve {
+  --pos: 0;
+  position: absolute;
+  width: var(--size);
+  aspect-ratio: 1;
+  z-index: 3;
+  transform: translateX(calc(var(--pos) * 98%)) translateZ(var(--depth, 0px))
+    rotateY(calc(var(--pos) * -32deg)) rotateZ(calc(var(--pos) * 5deg));
+  transition:
+    translate 0.5s var(--ease),
+    transform 0.75s cubic-bezier(0.22, 0.85, 0.19, 1),
+    filter 0.65s var(--ease);
+}
+[data-slot='1'] {
+  --pos: 1;
+}
+[data-slot='-1'] {
+  --pos: -1;
+}
+[data-slot='2'] {
+  --pos: 1.9;
+}
+[data-slot='-2'] {
+  --pos: -1.9;
+}
+.sleeve:not([data-slot='0']) {
+  --depth: calc(var(--size) * -0.88);
+  z-index: 2;
+  filter: brightness(0.65) saturate(0.8);
+}
+.sleeve:is([data-slot='2'], [data-slot='-2']) {
+  --depth: calc(var(--size) * -1.6);
+  z-index: 1;
+  filter: brightness(0.5);
+}
+.sleeve a {
+  display: block;
+  position: relative;
+  background: var(--panel);
+  box-shadow:
+    0 0.25rem 0.25rem #0005,
+    0 1.5rem 2rem -1rem #0009;
+  transition: transform 0.55s var(--ease);
+}
+.sleeve a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #0006, #fff5 0.45%, #fff1 0.9%, #0004 1.3%, transparent 2%),
+    linear-gradient(118deg, transparent 35%, #fff3 50%, transparent 65%) 100% 0 / 300% 100%;
+  box-shadow: inset 0 0 0 1px #fff3;
+  transition: background-position 0.8s var(--ease);
+}
+.sleeve img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.sleeve picture {
+  display: block;
+}
+.selector {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+.selection {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  min-width: 12rem;
+  text-align: center;
+}
+.selection b {
+  font: 600 clamp(1.3rem, 2.25vw, 2.5rem)/1 var(--font-display);
+}
+.selection .label {
+  font-size: 0.68rem;
+}
+.selector button {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--fg) 45%, transparent);
+  transition:
+    background 0.3s,
+    color 0.3s;
+}
+.selector button svg {
+  width: 1.4rem;
+}
+.selector button:is(:hover, :focus-visible) {
+  background: var(--fg);
+  color: var(--bg);
+}
+@media (hover: hover) {
+  .sleeve:hover {
+    filter: none;
+  }
+  .sleeve a:hover::after {
+    background-position:
+      0 0,
+      0 0;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sleeve a:hover {
+    transform: translateY(-3%) rotate(-2deg);
+  }
+}
+@media (width <= 48rem) {
+  .deck {
+    --size: min(58vw, 36svh);
+  }
+  .selector {
+    gap: 0.6rem;
+  }
+  .selector button {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+  .selection {
+    min-width: 47vw;
+    max-width: 55vw;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rack {
+    animation: drop 0.85s var(--ease) calc(var(--cue) + 0.1s) backwards;
+  }
+  .sleeve {
+    animation: spread 1s cubic-bezier(0.22, 0.85, 0.19, 1) calc(var(--cue) + 0.22s) backwards;
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    translate: 0 15%;
+  }
+}
+@keyframes spread {
+  from {
+    transform: translateZ(-8rem) rotateY(35deg) rotateZ(-8deg);
+  }
+}

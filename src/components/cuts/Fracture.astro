@@ -193,7 +193,10 @@ const stills = order.flatMap(([name, focus]) =>
   ) {
     const photos = [...root.querySelectorAll<HTMLImageElement>('.fracture__photo')];
     const mark = new Path2D(sprite.querySelector('path')?.getAttribute('d') ?? '');
-    const markBox = sprite.viewBox.baseVal;
+    const [markX, markY, markWidth, markHeight] = sprite
+      .getAttribute('viewBox')!
+      .split(/\s+/)
+      .map(Number);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
     const palette = getComputedStyle(document.documentElement);
@@ -256,12 +259,12 @@ const stills = order.flatMap(([name, focus]) =>
         }
         // The monogram punches through the newest pane only; it would erase the ones below.
         if (i > 0) return;
-        const zoom = ((pane.unit * (0.4 + 0.6 * open)) / markBox.height) * (1 + 9 * burst);
+        const zoom = ((pane.unit * (0.4 + 0.6 * open)) / markHeight) * (1 + 9 * burst);
         const visible = Math.min(1, open * 5);
         ctx.save();
         ctx.translate(pane.x, pane.y);
         ctx.scale(zoom, zoom);
-        ctx.translate(-markBox.x - markBox.width / 2, -markBox.y - markBox.height / 2);
+        ctx.translate(-markX - markWidth / 2, -markY - markHeight / 2);
         ctx.globalAlpha = visible * (1 - burst);
         ctx.translate(-rim / zoom, 0);
         ctx.fillStyle = inks[0];
@@ -377,12 +380,18 @@ const stills = order.flatMap(([name, focus]) =>
 
     /** Go to the next photo. Without a pane (reduced motion) the swap is instant. */
     const cut = async (pane?: Pane) => {
-      const index = next();
-      const photo = photos[index];
+      const start = current;
+      let index = next();
       if (pane) pane.mode = 'release';
-      if (!loaded(photo)) await load(photo);
-      if (pane && (pane.mode !== 'release' || panes[0] !== pane)) return;
-      if (!loaded(photo)) return heal();
+      // Skip a failed download, but never wrap back to the same shot or finish a cancelled cut.
+      while (index !== start) {
+        if (!loaded(photos[index])) await load(photos[index]);
+        if (start !== current || (pane && (pane.mode !== 'release' || panes[0] !== pane))) return;
+        if (loaded(photos[index])) break;
+        index = (index + 1) % photos.length;
+      }
+      if (index === start) return heal();
+      const photo = photos[index];
       if (pane) {
         pane.mode = 'burst';
         hero.classList.remove('is-fractured');
@@ -419,7 +428,7 @@ const stills = order.flatMap(([name, focus]) =>
 
     // The button works the same way: hold Space or Enter, release to cut, Escape to cancel.
     const isTrigger = (event: KeyboardEvent) =>
-      !reduced.matches && (event.key === ' ' || event.key === 'Enter');
+      !reduced.matches && loaded(photos[current]) && (event.key === ' ' || event.key === 'Enter');
     root.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') heal();
       if (!isTrigger(event)) return;
@@ -433,7 +442,7 @@ const stills = order.flatMap(([name, focus]) =>
     });
     // Assistive technology sends a bare click. With reduced motion, every click swaps the photo.
     root.addEventListener('click', (event) => {
-      if (event.detail > 0 && !reduced.matches) return;
+      if (event.detail > 0 && !reduced.matches && loaded(photos[current])) return;
       press();
       void cut(held());
     });

@@ -192,7 +192,7 @@ html[data-cut='fracture'] .section {
 /* One clean cut through every section heading. */
 [data-cut='fracture'] .section .section__head .h2 {
   padding-block: 0.22em 0.06em;
-  font-size: clamp(3.4rem, 12.5vw, 11rem);
+  font-size: clamp(3rem, 12.5vw, 11rem);
   line-height: 0.88;
   letter-spacing: -0.035em;
   text-transform: uppercase;
