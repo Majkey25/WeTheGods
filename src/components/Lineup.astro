@@ -29,7 +29,7 @@ const { members, label } = Astro.props;
       />
     </button>
   ))}
-  <div class="credits" aria-live="polite">
+  <div class="credits">
     {members.map((m, i) => (
       <p hidden={i !== 0}>
         <strong>{m.name}</strong>

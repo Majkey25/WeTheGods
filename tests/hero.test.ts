@@ -12,6 +12,44 @@ const { outputText } = transpileModule(script, {
   compilerOptions: { target: ScriptTarget.ES2022 },
 });
 
+test('homepage intro respects reload and navigation intervals without consuming deep links', async () => {
+  const layout = await readFile(new URL('../src/layouts/Base.astro', import.meta.url), 'utf8');
+  const init = layout.match(/<script is:inline>([\s\S]*?)<\/script>/)?.[1];
+  assert(init);
+  const now = 2_000_000;
+  const visit = (type: string, elapsed: number, hash = '', home = true) => {
+    const classes = new Set<string>();
+    const storage = new Map([['wtg-intro', String(now - elapsed)]]);
+    runInNewContext(init, {
+      document: {
+        documentElement: {
+          classList: classes,
+          dataset: {},
+          hasAttribute: (key: string) => home && key === 'data-home',
+        },
+      },
+      Date: { now: () => now },
+      performance: { getEntriesByType: () => [{ type }] },
+      location: { hash },
+      localStorage: { getItem: () => null },
+      sessionStorage: { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) },
+    });
+    if (!home || classes.has('no-intro')) {
+      assert.equal(storage.get('wtg-intro'), String(now - elapsed));
+      return false;
+    }
+    assert.equal(storage.get('wtg-intro'), String(now));
+    return true;
+  };
+  assert(!visit('reload', 19_999));
+  assert(visit('reload', 20_000));
+  assert(!visit('navigate', 899_999));
+  assert(visit('navigate', 900_000));
+  assert(!visit('navigate', now, '#music'));
+  assert(!visit('back_forward', now));
+  assert(!visit('navigate', now, '', false));
+});
+
 test('skipping the intro from Replay cannot reactivate it and Tab stays native', async () => {
   const src = await readFile(new URL('../src/components/Intro.astro', import.meta.url), 'utf8');
   const code = transform(src).scripts.find((s) => s.type === 'inline')?.code;

@@ -62,11 +62,7 @@ const members = compact
       id="about-title"
       title={t.about.heading}
       as={compact ? 'h2' : 'h1'}
-      more={
-        compact
-          ? { href: pageUrl(lang, 'about'), label: pick('Our story', 'Náš příběh') }
-          : undefined
-      }
+      more={compact ? { href: pageUrl(lang, 'about'), label: t.more.about } : undefined}
     />
 
     {compact ? (

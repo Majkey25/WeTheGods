@@ -40,8 +40,20 @@ const ogAlt =
     : 'WeTheGods wordmark over a live concert photograph';
 const settings = await getSettings();
 const navPages = pages.filter((p) => p !== '');
-// Prerender a page when the visitor hovers its link, so navigation feels instant (Chromium).
-const speculation = { prerender: [{ where: { href_matches: `${base}*` }, eagerness: 'moderate' }] };
+// A hidden prerender would run the homepage intro and its timer before the visit.
+const speculation = {
+  prerender: [
+    {
+      where: {
+        and: [
+          { href_matches: `${base}*` },
+          { not: { href_matches: langs.map((l) => pageUrl(l)) } },
+        ],
+      },
+      eagerness: 'moderate',
+    },
+  ],
+};
 
 const isBandPage = page === '' || page === 'about' || page === 'music';
 const [about] = isBandPage ? await getCollection('about') : [];

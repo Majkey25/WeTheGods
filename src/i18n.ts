@@ -33,7 +33,7 @@ const en = {
     videos: 'All videos',
     gallery: 'Open the gallery',
     contact: 'Contact & booking',
-    about: 'About the band',
+    about: 'Our story',
   },
   nav: {
     shows: 'Shows',
@@ -49,6 +49,7 @@ const en = {
     language: 'Language',
   },
   hero: {
+    replay: 'Replay intro',
     pause: 'Pause background video',
     play: 'Play background video',
   },
@@ -217,7 +218,7 @@ const cs: Dict = {
     videos: 'Všechny klipy',
     gallery: 'Otevřít galerii',
     contact: 'Kontakt a booking',
-    about: 'O kapele',
+    about: 'Náš příběh',
   },
   nav: {
     shows: 'Koncerty',
@@ -233,6 +234,7 @@ const cs: Dict = {
     language: 'Jazyk',
   },
   hero: {
+    replay: 'Přehrát intro znovu',
     pause: 'Pozastavit video na pozadí',
     play: 'Přehrát video na pozadí',
   },

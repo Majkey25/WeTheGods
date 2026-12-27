@@ -11,7 +11,6 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = dict[lang];
-const replay = lang === 'cs' ? 'Přehrát intro znovu' : 'Replay intro';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const settings = await getSettings();
 const releases = await getMusicCatalog();
@@ -81,7 +80,7 @@ const href = (url: string) =>
   </div>
 
   <div class="hero__controls">
-    <button type="button" class="hero__replay" aria-label={replay} title={replay}>
+    <button type="button" class="hero__replay" aria-label={t.hero.replay} title={t.hero.replay}>
       <Icon name="replay" />
     </button>
     <button

@@ -1,0 +1,29 @@
+---
+import { dict, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  compact?: boolean;
+}
+
+const { lang, compact } = Astro.props;
+const { privacy, privacyLink } = dict[lang].videos;
+---
+
+<p class:list={{ compact }}>
+  {privacy}{' '}
+  <a class="ulink" href="https://policies.google.com/privacy">
+    {privacyLink}
+  </a>
+</p>
+
+<style>
+  p {
+    margin-bottom: 1.5rem;
+    color: var(--muted);
+  }
+  .compact {
+    margin: 1.3rem 0 0;
+    font-size: 0.875rem;
+  }
+</style>

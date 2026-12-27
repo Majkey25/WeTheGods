@@ -3,6 +3,7 @@ import { Picture } from 'astro:assets';
 import { getSettings, getVideos } from '../content';
 import SectionHead from './SectionHead.astro';
 import Icon from './Icon.astro';
+import VideoPrivacy from './VideoPrivacy.astro';
 import { dict, pageUrl, type Lang } from '../i18n';
 
 interface Props {
@@ -27,12 +28,7 @@ const { youtube } = await getSettings();
       more={compact ? { href: pageUrl(lang, 'videos'), label: t.more.videos } : undefined}
     />
 
-    <p class:list={['video-privacy', { 'video-privacy--below': compact }]}>
-      {t.videos.privacy}{' '}
-      <a class="ulink" href="https://policies.google.com/privacy">
-        {t.videos.privacyLink}
-      </a>
-    </p>
+    {!compact && <VideoPrivacy lang={lang} />}
     <div class:list={{ cinema: compact && featured.length > 1 }}>
       <ul class:list={['videos', { screen: compact }]} data-reveal>
         {featured.map((v, i) => (
@@ -50,6 +46,7 @@ const { youtube } = await getSettings();
                 <Picture
                   src={v.thumb}
                   inferSize
+                  decoding={compact ? 'sync' : 'async'}
                   formats={['avif']}
                   fallbackFormat="webp"
                   widths={compact || i === 0 ? [640, 960, 1280, 1920] : [480, 640, 960]}
@@ -67,6 +64,7 @@ const { youtube } = await getSettings();
               ) : (
                 <Picture
                   src={v.thumb}
+                  decoding={compact ? 'sync' : 'async'}
                   formats={['avif']}
                   fallbackFormat="webp"
                   widths={compact || i === 0 ? [640, 960, 1280, 1920] : [480, 640, 960]}
@@ -132,6 +130,7 @@ const { youtube } = await getSettings();
         </div>
       )}
     </div>
+    {compact && <VideoPrivacy lang={lang} compact />}
     {!compact && (
       <a class="btn btn--red out videos__more" href={youtube} rel="noopener" target="_blank">
         {t.videos.more}
@@ -342,19 +341,6 @@ const { youtube } = await getSettings();
       opacity: 0.78;
       transform: translateX(0.5rem);
     }
-  }
-  .video-privacy {
-    margin-bottom: 1.5rem;
-    color: var(--muted);
-  }
-  .wrap:has(.video-privacy--below) {
-    display: flex;
-    flex-direction: column;
-  }
-  .video-privacy--below {
-    order: 1;
-    margin: 1.3rem 0 0;
-    font-size: 0.875rem;
   }
 
   .videos {
