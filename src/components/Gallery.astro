@@ -295,9 +295,19 @@ const sizes = (i: number) =>
   .film .gallery__item {
     outline-offset: -3px;
   }
+  /* The filmstrip reserves its height. Keep the offscreen pictures out of the first load. */
+  .film :global(picture) {
+    content-visibility: auto;
+  }
   .film :global(img) {
     position: absolute;
     inset: 0;
+  }
+  .film :global(img[src*='rfp25-guitar-lights']) {
+    object-position: 32% center;
+  }
+  .film :global(img[src*='rfp25-vocals-smile']) {
+    object-position: 61% center;
   }
   .film .gallery__item::after {
     content: '';

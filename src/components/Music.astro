@@ -141,6 +141,11 @@ const fullDate = (iso: string) =>
 </section>
 
 <style>
+  /* The outer sleeves extend past the viewport while the deck fans out. */
+  #music {
+    overflow-x: clip;
+  }
+
   .feature {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
