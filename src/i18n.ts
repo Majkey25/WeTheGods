@@ -374,7 +374,7 @@ export const dict = { en, cs };
 export type Lang = keyof typeof dict;
 export const langs = Object.keys(dict) as Lang[];
 
-export const pages = ['', 'shows', 'music', 'videos', 'about', 'gallery', 'contact'] as const;
+export const pages = ['', 'music', 'shows', 'videos', 'about', 'gallery', 'contact'] as const;
 export type Page = (typeof pages)[number];
 
 /** URL of a page in a language, respecting the deploy base path. English lives at the root. */

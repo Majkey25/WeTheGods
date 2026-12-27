@@ -23,20 +23,12 @@ const gallery = (await getCollection('gallery'))
     credit: data.credit,
   }));
 
-// The home page teaser shows five photos that link to the gallery page; no lightbox there.
+// Keep the home strip short. Both layouts share the same lightbox.
 const photos = compact ? gallery.slice(0, 5) : gallery;
 
 // Full-size sources for the lightbox, only fetched when a photo is opened.
 const items = await Promise.all(
   photos.map(async (p) => {
-    if (compact) {
-      return {
-        ...p,
-        href: pageUrl(lang, 'gallery'),
-        label: `${t.more.gallery}: ${p.alt[lang]}`,
-        data: {},
-      };
-    }
     const widths = [1280, 1920, 2560];
     const [avif, webp] = await Promise.all(
       (['avif', 'webp'] as const).map((format) =>
@@ -46,7 +38,7 @@ const items = await Promise.all(
     const caption = p.credit ? `${p.alt[lang]} · ${t.gallery.photo}: ${p.credit}` : p.alt[lang];
     return {
       ...p,
-      href: webp.src,
+      href: compact ? pageUrl(lang, 'gallery') : webp.src,
       label: `${t.gallery.open}: ${p.alt[lang]}`,
       data: {
         'data-avif': avif.srcSet.attribute,
@@ -78,49 +70,60 @@ const sizes = (i: number) =>
       more={compact ? { href: pageUrl(lang, 'gallery'), label: t.more.gallery } : undefined}
     />
 
-    <ul class="gallery" data-reveal={compact || undefined}>
+    <ul class={compact ? 'film' : 'gallery'} data-reveal={compact || undefined}>
       {items.map((p, i) => (
         <li>
-          <a class="gallery__item fx-img" href={p.href} {...p.data} aria-label={p.label}>
+          <a
+            class:list={['gallery__item', { 'fx-img': !compact }]}
+            href={p.href}
+            {...p.data}
+            aria-label={p.label}
+          >
             <Picture
               src={p.src}
               formats={['avif']}
               fallbackFormat="webp"
               widths={[320, 480, 640, 800, 1200, 1600]}
-              sizes={sizes(i)}
+              sizes={compact ? '(width <= 48rem) 76vw, 45vw' : sizes(i)}
               quality={72}
               alt={p.alt[lang]}
               loading={!compact && i === 0 ? 'eager' : 'lazy'}
               fetchpriority={!compact && i === 0 ? 'high' : 'auto'}
             />
+            <span class="zoom" aria-hidden="true">
+              <Icon name="expand" />
+            </span>
+            {compact && (
+              <span class="frame-number label" aria-hidden="true">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+            )}
           </a>
         </li>
       ))}
     </ul>
   </div>
 
-  {!compact && (
-    <dialog class="lightbox" aria-label={t.gallery.heading}>
-      <figure class="lightbox__figure">
-        <picture>
-          <source type="image/avif" sizes="100vw" />
-          <img class="lightbox__img" alt="" sizes="100vw" decoding="async" />
-        </picture>
-        <figcaption class="lightbox__caption label"></figcaption>
-      </figure>
-      <p class="lightbox__count label" aria-live="polite"></p>
-      <button class="lightbox__btn lightbox__close label" type="button">
-        {t.gallery.close}
-        <Icon name="close" />
-      </button>
-      <button class="lightbox__btn lightbox__prev" type="button" aria-label={t.gallery.prev}>
-        <Icon name="arrow-left" />
-      </button>
-      <button class="lightbox__btn lightbox__next" type="button" aria-label={t.gallery.next}>
-        <Icon name="arrow-right" />
-      </button>
-    </dialog>
-  )}
+  <dialog class="lightbox" aria-label={t.gallery.heading}>
+    <figure class="lightbox__figure">
+      <picture>
+        <source type="image/avif" sizes="100vw" />
+        <img class="lightbox__img" alt="" sizes="100vw" decoding="async" />
+      </picture>
+      <figcaption class="lightbox__caption label"></figcaption>
+    </figure>
+    <p class="lightbox__count label" aria-live="polite"></p>
+    <button class="lightbox__btn lightbox__close label" type="button">
+      {t.gallery.close}
+      <Icon name="close" />
+    </button>
+    <button class="lightbox__btn lightbox__prev" type="button" aria-label={t.gallery.prev}>
+      <Icon name="arrow-left" />
+    </button>
+    <button class="lightbox__btn lightbox__next" type="button" aria-label={t.gallery.next}>
+      <Icon name="arrow-right" />
+    </button>
+  </dialog>
 </section>
 
 <script>
@@ -276,6 +279,113 @@ const sizes = (i: number) =>
 </script>
 
 <style>
+  .film {
+    display: flex;
+    gap: clamp(0.4rem, 1vw, 1rem);
+    height: clamp(20rem, 36vw, 36rem);
+  }
+  .film li {
+    min-width: 0;
+    flex: 1;
+    transition: flex-grow 0.62s cubic-bezier(0.22, 0.8, 0.2, 1);
+  }
+  .film li:first-child {
+    flex-grow: 3;
+  }
+  .film .gallery__item {
+    outline-offset: -3px;
+  }
+  /* The filmstrip reserves its height. Keep the offscreen pictures out of the first load. */
+  .film :global(picture) {
+    content-visibility: auto;
+  }
+  .film :global(img) {
+    position: absolute;
+    inset: 0;
+  }
+  .film :global(img[src*='rfp25-guitar-lights']) {
+    object-position: 32% center;
+  }
+  .film :global(img[src*='rfp25-vocals-smile']) {
+    object-position: 61% center;
+  }
+  .film .gallery__item::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 62%, #000b);
+    pointer-events: none;
+  }
+  .zoom,
+  .frame-number {
+    position: absolute;
+    z-index: 1;
+    bottom: 1rem;
+    color: #fff;
+  }
+  .frame-number {
+    left: 1rem;
+  }
+  .zoom {
+    right: 1rem;
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    background: #0a0a0b99;
+    border: 1px solid #fff9;
+    border-radius: 50%;
+    transition:
+      opacity 0.28s,
+      transform 0.3s var(--ease);
+  }
+  .zoom :global(svg) {
+    width: 1.15rem;
+  }
+  @media (hover: hover) {
+    .zoom {
+      opacity: 0;
+      transform: translateY(0.6rem) rotate(12deg);
+    }
+    .gallery__item:is(:hover, :focus-visible) .zoom {
+      opacity: 1;
+      transform: none;
+    }
+    .film .gallery__item:is(:hover, :focus-visible) :global(img) {
+      transform: scale(1.05);
+    }
+  }
+  @media (width>48rem) {
+    .film:has(a:is(:hover, :focus-visible)) li {
+      flex-grow: 1;
+    }
+    .film:has(a:is(:hover, :focus-visible)) li:has(a:is(:hover, :focus-visible)) {
+      flex-grow: 3.6;
+    }
+  }
+  @media (width<=48rem) {
+    .film {
+      height: auto;
+      overflow: auto;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: thin;
+      scrollbar-color: var(--muted) transparent;
+      padding-bottom: 0.75rem;
+    }
+    .film li,
+    .film li:first-child {
+      flex: 0 0 82%;
+      aspect-ratio: 4/5;
+      scroll-snap-align: center;
+    }
+    .gallery .zoom {
+      bottom: 0.5rem;
+      right: 0.5rem;
+      width: 2rem;
+      height: 2rem;
+    }
+  }
+
   .gallery {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));

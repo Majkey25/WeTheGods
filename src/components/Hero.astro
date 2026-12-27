@@ -63,6 +63,8 @@ const href = (url: string) =>
               rel={external ? 'noopener' : undefined}
               target={external ? '_blank' : undefined}
             >
+              {release && <Icon name="music" />}
+              {b.url === '#videos' && <Icon name="videos" />}
               {pick(b.text_en, b.text_cs)}
               {external && !release && <Icon name="arrow-up-right" class="out__icon" />}
             </a>
