@@ -1,0 +1,71 @@
+---
+// The amplitude envelope is decorative. It doesn't record or play audio.
+const bars = [
+  2, 3, 5, 3, 6, 9, 5, 7, 3, 4, 8, 11, 6, 13, 9, 5, 7, 3, 5, 6, 4, 8, 5, 10, 14, 9, 16, 12, 6, 8, 4,
+  5, 3, 7, 5, 8, 11, 7, 9, 5, 4, 6, 3, 5, 2, 3, 2,
+];
+---
+
+<div class="signal" aria-hidden="true">
+  {bars.map((height, i) => (
+    <span style={`--amp:${height};--lag:${i * 10}ms`} />
+  ))}
+</div>
+
+<style>
+  .signal {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: clamp(2.6rem, 6vw, 5.75rem);
+    width: min(38vw, 32rem);
+    align-self: center;
+  }
+  .signal span {
+    flex: 1;
+    height: 100%;
+    display: grid;
+    place-items: center;
+  }
+  .signal span::before {
+    content: '';
+    height: calc(var(--amp) * 4%);
+    width: 45%;
+    background: currentColor;
+    animation: pulse 0.5s var(--lag) var(--ease) backwards;
+    transition:
+      transform 0.35s var(--ease),
+      color 0.3s;
+  }
+  .signal span:nth-child(4n + 2)::before {
+    color: var(--ch-a);
+  }
+  .signal span:nth-child(7n)::before {
+    color: var(--ch-b);
+  }
+  @keyframes pulse {
+    from {
+      transform: scaleY(0.08);
+    }
+    55% {
+      transform: scaleY(1.55);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .signal span:is(:has(+ span:hover), :hover + span)::before {
+      transform: scaleY(1.38);
+    }
+    .signal span:hover::before {
+      color: var(--ch-a);
+      transform: scaleY(1.85);
+      transition-duration: 0.08s;
+    }
+    :global(.section:has(.field:focus-within)) .signal span::before {
+      transform: scaleY(0.55);
+      transition-delay: var(--lag);
+    }
+    :global(.section:has(textarea:focus)) .signal span:nth-child(odd)::before {
+      transform: scaleY(1.4);
+    }
+  }
+</style>

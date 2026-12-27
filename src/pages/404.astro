@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
+import Signal from '../components/Signal.astro';
 import { dict, pageUrl } from '../i18n';
 
 const { en, cs } = dict;
@@ -8,7 +9,11 @@ const { en, cs } = dict;
 
 <Base lang="en" title={`${en.notFound.title} — WeTheGods`}>
   <section class="lost wrap">
-    <Logo name="mono" rgb class="lost__logo" />
+    <div class="lost__signal">
+      <Signal />
+      <Logo name="mono" rgb class="lost__logo" />
+      <Signal />
+    </div>
     <h1 class="h2">
       <span class="glitch" data-text={en.notFound.title}>
         {en.notFound.title}
@@ -39,16 +44,38 @@ const { en, cs } = dict;
     text-align: center;
   }
 
-  .lost__logo {
-    width: clamp(5rem, 12vw, 8rem);
+  .lost__signal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(4.5rem, 11vw, 8rem) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1rem, 4vw, 3rem);
   }
-
-  .lost__logo :global(.rgb__ch--a) {
-    animation: ch-a 0.6s steps(1) 2.2s;
+  .lost__signal :global(.signal) {
+    width: min(24vw, 18rem);
   }
-
-  .lost__logo :global(.rgb__ch--b) {
-    animation: ch-b 0.6s steps(1) 2.2s;
+  .lost__signal :global(.lost__logo) {
+    animation: tune 0.8s var(--ease);
+    transition: transform 0.36s var(--ease);
+  }
+  .lost:has(a:is(:hover, :focus-visible)) :global(.lost__logo) {
+    transform: scale(1.12);
+  }
+  @keyframes tune {
+    from {
+      transform: scaleY(0.02) scaleX(1.7);
+    }
+    45% {
+      transform: scaleY(1.2) scaleX(0.8);
+    }
+    60% {
+      transform: scaleY(0.85) scaleX(1.1);
+    }
+  }
+  .lost :global(.rgb__ch--a) {
+    animation: ch-a 0.6s steps(1) 0.25s;
+  }
+  .lost :global(.rgb__ch--b) {
+    animation: ch-b 0.6s steps(1) 0.25s;
   }
 
   .lost :global(.glitch) {

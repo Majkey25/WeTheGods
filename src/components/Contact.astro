@@ -2,6 +2,7 @@
 import { getSettings } from '../content';
 import SectionHead from './SectionHead.astro';
 import Icon from './Icon.astro';
+import Signal from './Signal.astro';
 import ContactLink from './ContactLink.astro';
 import { dict, pageUrl, type Lang } from '../i18n';
 
@@ -24,7 +25,9 @@ const { email, web3forms_access_key, presskit, merch, socials } = await getSetti
       title={t.contact.heading}
       as={compact ? 'h2' : 'h1'}
       more={compact ? { href: pageUrl(lang, 'contact'), label: t.more.contact } : undefined}
-    />
+    >
+      {!compact && <Signal />}
+    </SectionHead>
 
     {!compact && (
       <div class="contact" data-reveal>
@@ -345,6 +348,24 @@ const { email, web3forms_access_key, presskit, merch, socials } = await getSetti
   .field {
     display: grid;
     gap: 0.5rem;
+    position: relative;
+  }
+  .field::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: linear-gradient(to right, var(--ch-b) 0.45rem, var(--ch-a) 0.45rem);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s var(--ease);
+    pointer-events: none;
+  }
+  .field:focus-within::after {
+    transform: scaleX(1);
+  }
+  .field:focus-within .label {
+    color: var(--fg);
   }
 
   .field input,
@@ -421,7 +442,22 @@ const { email, web3forms_access_key, presskit, merch, socials } = await getSetti
 
   .socials {
     display: grid;
-    gap: 0.15rem;
+    border-top: 1px solid var(--line);
+  }
+  .socials li {
+    border-bottom: 1px solid var(--line);
+  }
+  .socials a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.85rem;
+    padding-block: 0.4rem;
+    font-size: clamp(1.15rem, 1.65vw, 1.5rem);
+  }
+  .socials a:is(:hover, :focus-visible) :global(svg) {
+    transform: translateX(-0.45rem) rotate(45deg);
+    color: var(--ch-a-text);
   }
 
   @media (width <= 56rem) {

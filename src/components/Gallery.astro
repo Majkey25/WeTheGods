@@ -68,7 +68,26 @@ const sizes = (i: number) =>
       title={t.gallery.heading}
       as={compact ? 'h2' : 'h1'}
       more={compact ? { href: pageUrl(lang, 'gallery'), label: t.more.gallery } : undefined}
-    />
+    >
+      {!compact && (
+        <div
+          class="views"
+          role="group"
+          aria-label={lang === 'cs' ? 'Rozložení fotek' : 'Photo layout'}
+        >
+          <button
+            type="button"
+            aria-pressed="true"
+            aria-label={lang === 'cs' ? 'Mozaika' : 'Mosaic'}
+          >
+            <Icon name="mosaic" />
+          </button>
+          <button type="button" aria-pressed="false" aria-label={lang === 'cs' ? 'Mřížka' : 'Grid'}>
+            <Icon name="grid" />
+          </button>
+        </div>
+      )}
+    </SectionHead>
 
     <ul
       class={compact ? 'film' : 'gallery'}
@@ -95,11 +114,9 @@ const sizes = (i: number) =>
             <span class="zoom" aria-hidden="true">
               <Icon name="expand" />
             </span>
-            {compact && (
-              <span class="frame-number label" aria-hidden="true">
-                {String(i + 1).padStart(2, '0')}
-              </span>
-            )}
+            <span class="frame-number label" aria-hidden="true">
+              {String(i + 1).padStart(2, '0')}
+            </span>
           </a>
         </li>
       ))}
@@ -136,6 +153,39 @@ const sizes = (i: number) =>
   const caption = dialog?.querySelector('.lightbox__caption');
   const count = dialog?.querySelector('.lightbox__count');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const grid = document.querySelector('.gallery');
+  if (grid) {
+    const buttons = document.querySelectorAll('.views button');
+    const tiles = [...grid.querySelectorAll('li')];
+    buttons.forEach((button, index) => {
+      button.addEventListener('click', () => {
+        if (button.getAttribute('aria-pressed') === 'true') return;
+        const animate = !reduced.matches && typeof Element.prototype.animate === 'function';
+        const before = animate ? tiles.map((tile) => tile.getBoundingClientRect()) : [];
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+        grid.classList.toggle('sheet', index === 1);
+        // Measure the two layouts once. A quick reversal starts from the current visual positions.
+        tiles.forEach((tile) => tile.getAnimations?.().forEach((a) => a.cancel()));
+        if (!animate) return;
+        const after = tiles.map((tile) => tile.getBoundingClientRect());
+        tiles.forEach((tile, i) => {
+          const a = before[i]!,
+            b = after[i]!;
+          if (Math.min(a.top, b.top) > innerHeight || !b.width || !b.height) return;
+          tile.animate(
+            [
+              {
+                transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.width / b.width}, ${a.height / b.height})`,
+              },
+              { transform: 'none' },
+            ],
+            { duration: 480, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' },
+          );
+        });
+      });
+    });
+  }
 
   // Keep the last photo open across gaps. Only one panel owns the expanded space.
   const film = document.querySelector('.film');
@@ -318,11 +368,11 @@ const sizes = (i: number) =>
     position: absolute;
     inset: 0;
   }
-  .film .gallery__item::after {
+  .gallery__item::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(transparent 62%, #000b);
+    background: linear-gradient(transparent 70%, #000b);
     pointer-events: none;
   }
   .zoom,
@@ -432,6 +482,7 @@ const sizes = (i: number) =>
   .gallery li {
     grid-column: span 4;
     aspect-ratio: 3 / 2;
+    transform-origin: top left;
   }
 
   .gallery li:nth-child(5n + 1) {
@@ -587,6 +638,54 @@ const sizes = (i: number) =>
       top: auto;
       bottom: 0.75rem;
       translate: none;
+    }
+  }
+  .views {
+    display: none;
+  }
+  :global(.js) .views {
+    display: flex;
+    align-self: center;
+    border: 1px solid var(--line);
+  }
+  .views button {
+    display: grid;
+    place-items: center;
+    width: clamp(2.75rem, 4vw, 3.5rem);
+    aspect-ratio: 1;
+    transition:
+      background-color 0.25s,
+      color 0.25s;
+  }
+  .views button[aria-pressed='true'] {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .views :global(svg) {
+    width: 1.25rem;
+    transition: transform 0.32s var(--ease);
+  }
+  .views button:hover :global(svg) {
+    transform: scale(1.16);
+  }
+  .gallery.sheet {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .gallery.sheet li:nth-child(n) {
+    grid-column: auto;
+    grid-row: auto;
+    aspect-ratio: 3/2;
+  }
+  @media (width <= 48rem) {
+    .gallery.sheet {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .gallery.sheet .zoom {
+      display: none;
+    }
+    .gallery .frame-number {
+      left: 0.6rem;
+      bottom: 0.5rem;
     }
   }
 </style>

@@ -186,8 +186,21 @@ body::after {
 
 /* First section of a subpage starts below the fixed header. */
 main > .section:first-child {
-  padding-top: calc(var(--header-h) + clamp(2.5rem, 7vw, 5.5rem));
+  padding-top: calc(var(--header-h) + clamp(2rem, 5vw, 4rem));
   border-top: 0;
+}
+
+main > .section:first-child .section__head {
+  margin-bottom: clamp(1.75rem, 4vw, 3.25rem);
+}
+main > .section:first-child h1 {
+  animation: headline 0.55s var(--ease);
+  transform-origin: left center;
+}
+@keyframes headline {
+  from {
+    transform: translateY(0.15em) skew(-7deg);
+  }
 }
 
 .section__head {

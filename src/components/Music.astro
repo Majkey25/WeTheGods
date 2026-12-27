@@ -7,6 +7,7 @@ import SectionHead from './SectionHead.astro';
 import MusicDetails from './MusicDetails.astro';
 import TrackList from './TrackList.astro';
 import Icon from './Icon.astro';
+import Logo from './Logo.astro';
 import { dict, pageUrl, type Lang } from '../i18n';
 
 interface Props {
@@ -41,7 +42,7 @@ const fullDate = (iso: string) =>
       ep && (
         <article class="feature">
           <a
-            class="feature__cover fx-img"
+            class="feature__cover"
             href={ep.link}
             data-music-open={ep.detailId}
             aria-haspopup="dialog"
@@ -50,12 +51,17 @@ const fullDate = (iso: string) =>
             rel="noopener"
             target="_blank"
           >
+            <span class="vinyl" aria-hidden="true">
+              <span class="vinyl__label">
+                <Logo name="mono" />
+              </span>
+            </span>
             <Picture
               src={ep.cover}
               formats={['avif']}
               fallbackFormat="webp"
               widths={[400, 700, 1000]}
-              sizes="(width > 56rem) calc((min(100vw - clamp(2.5rem, 8vw, 6rem), 90rem) - clamp(2rem, 5vw, 5rem)) / 2), calc(100vw - clamp(2.5rem, 8vw, 6rem))"
+              sizes="(width > 56rem) min(36vw, 550px), 72vw"
               alt={`${t.music.cover}: ${ep.title} — WeTheGods`}
               loading="eager"
               fetchpriority="high"
@@ -156,15 +162,99 @@ const fullDate = (iso: string) =>
   .feature__cover {
     position: relative;
     display: block;
+    isolation: isolate;
+  }
+  .feature__cover :global(picture) {
+    position: relative;
+    width: 76%;
     aspect-ratio: 1;
-    overflow: hidden;
+    box-shadow: 6px 6px 22px #0007;
+    transition: transform 0.6s var(--ease);
+  }
+  .vinyl {
+    position: absolute;
+    top: 1%;
+    left: 0;
+    height: 98%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background:
+      repeating-radial-gradient(circle, transparent 0 2px, #ffffff14 2px 3px, #0003 3px 4px),
+      conic-gradient(
+        from 25deg,
+        #121214,
+        #505054 36deg,
+        #151517 65deg,
+        #070709 130deg,
+        #38383b 158deg,
+        #101012 202deg,
+        #55555a 236deg,
+        #101012 280deg,
+        #38383b 327deg,
+        #121214
+      );
+    box-shadow:
+      inset 0 0 0 2px #49494b,
+      inset 0 0 0 7px #101012,
+      0 9px 28px #0006;
+    transform: translateX(34%);
+    transition: transform 0.68s var(--ease);
+    animation: press 0.95s var(--ease);
+  }
+  .vinyl__label {
+    width: 32%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle, #131315 0 3%, #fff8 3% 4%, transparent 4%), var(--ch-a);
+    color: #141414;
+  }
+  .vinyl__label :global(svg) {
+    width: 48%;
+    transform: translateY(-45%);
+  }
+  @keyframes press {
+    from {
+      transform: translateX(0) rotate(-120deg);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .feature:has(.tracks a:is(:hover, :focus-visible)) .vinyl,
+    .feature__cover:is(:hover, :focus-visible) .vinyl {
+      transform: translateX(42%) rotate(165deg);
+    }
+    .feature__cover:is(:hover, :focus-visible) :global(picture) {
+      transform: translateX(-2%) rotate(-3deg);
+    }
+    .single:is(:hover, :focus-visible) .single__cover :global(img) {
+      transform: scale(1.055);
+    }
+  }
+  .feature__body :global(.tracks a) {
+    position: relative;
+  }
+  .feature__body :global(.tracks a)::before {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, var(--ch-b) 5px, var(--ch-a) 5px);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s var(--ease);
+  }
+  .feature__body :global(.tracks a:is(:hover, :focus-visible))::before {
+    transform: scaleX(1);
   }
 
   .feature__cover :global(img) {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.8s var(--ease);
   }
 
   .feature__body {

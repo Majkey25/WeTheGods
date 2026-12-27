@@ -19,6 +19,7 @@ const { id, title, as: Heading, more } = Astro.props;
       {title}
     </span>
   </Heading>
+  <slot />
   {more && (
     <a class="btn more" href={more.href}>
       {more.label}
