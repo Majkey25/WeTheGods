@@ -320,6 +320,21 @@ const ld = [group, webpage].filter(Boolean);
                 </a>
               </li>
             ))}
+            {settings.merch && (
+              <li>
+                <a
+                  class="nav__link out"
+                  href={settings.merch}
+                  rel="noopener"
+                  target="_blank"
+                  aria-label={t.contact.merch}
+                >
+                  <Icon name="merch" class="nav-icon--merch" />
+                  <span>Merch</span>
+                  <Icon name="arrow-up-right" class="out__icon" />
+                </a>
+              </li>
+            )}
           </ul>
           <ul class="nav__social label">
             {settings.socials.slice(0, 4).map((so) => (
@@ -622,6 +637,15 @@ const ld = [group, webpage].filter(Boolean);
   .nav__link:is(:hover, :focus-visible) :global(.nav-icon--contact) {
     transform: translate(2px, -3px) rotate(-12deg);
   }
+  .nav__link:is(:hover, :focus-visible) :global(.nav-icon--merch) {
+    transform: translateY(-2px) rotate(12deg) scale(1.12);
+  }
+  .nav__link.out :global(.out__icon) {
+    margin: 0 0 0 -0.25em;
+  }
+  .nav__link.out:is(:hover, :focus-visible) :global(.out__icon) {
+    transform: translate(2px, -2px);
+  }
   .nav__link :global(svg :is(path, circle)) {
     transition: transform 0.32s var(--ease);
   }
@@ -847,9 +871,28 @@ const ld = [group, webpage].filter(Boolean);
     }
 
     .nav__link {
-      font: 500 clamp(2.2rem, 10vw, 3.6rem) / 1.12 var(--font-display);
+      font: 500 clamp(2rem, min(10vw, 6svh), 3.6rem) / 1.12 var(--font-display);
       letter-spacing: -0.01em;
       text-transform: none;
+    }
+  }
+
+  @media (width <= 60rem) and (height <= 42rem) {
+    .nav {
+      padding-block: 0.75rem;
+    }
+    .nav__list {
+      margin-block: 0.5rem;
+    }
+    .nav__social {
+      padding-top: 0.5rem;
+    }
+  }
+
+  @media (35rem <= width <= 60rem) and (height <= 32rem) {
+    .nav__list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
     }
   }
 
