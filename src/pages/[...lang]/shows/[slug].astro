@@ -269,11 +269,15 @@ const prefix = e.type === 'release' ? s.types.release : !e.upcoming ? s.archive 
   }
   @keyframes stamp {
     from {
-      transform: translateY(-13%) rotate(-12deg) scale(1.09);
+      translate: 0 -13%;
+      rotate: -16deg;
+      scale: 1.09;
       opacity: 0;
     }
     70% {
-      transform: rotate(5deg) scale(0.98);
+      translate: 0 0;
+      rotate: 1deg;
+      scale: 0.98;
     }
   }
   @media (prefers-reduced-motion: no-preference) {

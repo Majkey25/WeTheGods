@@ -228,11 +228,11 @@ const href = (url: string) =>
   .hero__title :global(svg) {
     width: 100%;
     color: var(--fg);
-    animation: wordmark 0.85s var(--ease) 1.65s backwards;
+    animation: wordmark 0.85s var(--ease);
   }
 
-  :global(.no-intro) .hero__title :global(svg) {
-    animation-delay: 0s;
+  :global(.js:has(.intro)) .hero__title :global(svg) {
+    animation-play-state: paused;
   }
 
   @keyframes wordmark {

@@ -446,9 +446,10 @@ const middle = Math.floor(records.length / 2);
       font-size: 1.15rem;
     }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .deck.is-in .sleeve {
-      animation: spread 0.85s cubic-bezier(0.22, 0.85, 0.19, 1) backwards;
+  @media screen and (prefers-reduced-motion: no-preference) {
+    /* Use the slot transition so a selection can redirect the opening spread. */
+    :global(.js) .deck:not(.is-in) .sleeve {
+      transform: translateZ(-8rem) rotateY(35deg) rotateZ(-8deg);
     }
     .release:not([hidden]) {
       animation: enter 0.35s var(--ease);
@@ -458,11 +459,6 @@ const middle = Math.floor(records.length / 2);
     from {
       opacity: 0;
       transform: translateY(0.5rem);
-    }
-  }
-  @keyframes spread {
-    from {
-      transform: translateZ(-8rem) rotateY(35deg) rotateZ(-8deg);
     }
   }
   :global(html:not(.js)) .rack {

@@ -601,7 +601,7 @@ main > .section:first-child h1,
   }
 }
 
-/* Theme switch: the new theme surges out of the switch in bursts while the old frame tears. */
+/* The new theme expands from the switch without shifting the page. */
 :root {
   --vt-x: 100%;
   --vt-y: 0%;
@@ -635,65 +635,16 @@ main > .section:first-child h1,
   }
 }
 
-.theme-switching::view-transition-old(root) {
-  animation: vt-tear 0.8s steps(1) both;
-}
-
 .theme-switching::view-transition-new(root) {
-  animation: vt-surge 0.8s both;
+  animation: theme-reveal 0.65s var(--ease) both;
 }
 
-@keyframes vt-surge {
-  0% {
+@keyframes theme-reveal {
+  from {
     clip-path: circle(0 at var(--vt-x) var(--vt-y));
-    transform: none;
-    animation-timing-function: steps(2);
   }
-  16% {
-    clip-path: circle(calc(var(--vt-r) * 0.16) at var(--vt-x) var(--vt-y));
-    transform: translateX(-6px);
-    animation-timing-function: steps(2);
-  }
-  28% {
-    clip-path: circle(calc(var(--vt-r) * 0.08) at var(--vt-x) var(--vt-y));
-    transform: translateX(5px);
-    animation-timing-function: steps(2);
-  }
-  40% {
-    clip-path: circle(calc(var(--vt-r) * 0.24) at var(--vt-x) var(--vt-y));
-    transform: translateX(-3px);
-    animation-timing-function: steps(2);
-  }
-  52% {
-    clip-path: circle(calc(var(--vt-r) * 0.18) at var(--vt-x) var(--vt-y));
-    transform: none;
-    animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
-  }
-  100% {
+  to {
     clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
-    transform: none;
-  }
-}
-
-@keyframes vt-tear {
-  0% {
-    transform: none;
-  }
-  16% {
-    transform: translateX(9px) skewX(-2deg);
-  }
-  28% {
-    transform: translateX(-11px);
-  }
-  40% {
-    transform: translateX(5px) skewX(1deg);
-  }
-  52% {
-    transform: translateX(-2px);
-  }
-  70%,
-  100% {
-    transform: scale(0.97);
   }
 }
 
