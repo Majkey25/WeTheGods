@@ -34,6 +34,8 @@ const site = Astro.site ?? new URL('https://majkey25.github.io');
 const url = new URL(`${pageUrl(lang, 'shows')}${e.slug}/`, site).href;
 
 const date = dateParts(t.locale, e.date);
+// The date above the heading already identifies the festival edition.
+const heading = e.title?.endsWith(` ${e.date.slice(0, 4)}`) ? e.title.slice(0, -5) : e.name;
 const info = lang === 'cs' ? (e.info_cs ?? e.info_en) : (e.info_en ?? e.info_cs);
 const paragraphs = (info ?? '').split(/\n\s*\n/).filter((p) => p.trim());
 const directions = mapUrl(e);
@@ -61,8 +63,8 @@ const prefix = e.type === 'release' ? s.types.release : !e.upcoming ? s.archive 
         <span class="event__type">{s.types[e.type]}</span> · {date.long}
       </p>
       <h1 id="event-title" class="h2 event__title">
-        <span class="glitch" data-text={e.name}>
-          {e.name}
+        <span class="glitch" data-text={heading}>
+          {heading}
         </span>
       </h1>
       {e.status && <p class="event__status label">[{s.status[e.status]}]</p>}
@@ -195,6 +197,7 @@ const prefix = e.type === 'release' ? s.types.release : !e.upcoming ? s.archive 
 
   .event__title {
     overflow-wrap: anywhere;
+    text-wrap: balance;
   }
 
   .event__status {

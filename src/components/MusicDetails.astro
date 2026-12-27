@@ -31,18 +31,21 @@ const panels = [
       song: undefined,
       album: undefined,
       title: r.title,
+      guest: undefined,
       description: r[`description_${lang}`],
     })),
   ...songs.map((song) => {
     const album = releases.find((r) => r.songs.some((track) => track.slug === song.slug));
     const release = releases.find((r) => r.song?.slug === song.slug) ?? album;
     if (!release) throw new Error(`No release for ${song.title}`);
+    const guest = song.title.match(/^(.+) \((feat\. .+)\)$/i);
     return {
       id: song.slug,
       release,
       song,
       album,
-      title: song.title,
+      title: guest?.[1] ?? song.title,
+      guest: guest?.[2],
       description: song[`description_${lang}`],
     };
   }),
@@ -62,7 +65,7 @@ const panels = [
       <Icon name="close" />
     </button>
   </div>
-  {panels.map(({ id, release, song, album, title, description }) => (
+  {panels.map(({ id, release, song, album, title, description, guest }) => (
     <article data-music-panel={id} hidden>
       <div class="music-detail__layout">
         <div class="music-detail__artwork">
@@ -103,6 +106,7 @@ const panels = [
             <h2 id={`music-title-${id}`} class="music-detail__title" tabindex="-1">
               {title}
             </h2>
+            {guest && <p class="music-detail__album label">{guest}</p>}
             {album && (
               <p class="music-detail__album label">
                 {t.music.onRelease}{' '}
