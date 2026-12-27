@@ -151,8 +151,11 @@ export const nextDay = (date: string) => {
 export const eventDescription = (e: Event, lang: Lang) => {
   const t = dict[lang];
   const facts = [
+    !e.upcoming && e.type !== 'release' && t.shows.archive,
+    t.shows.types[e.type],
     e.name,
     dateParts(t.locale, e.date).long,
+    e.time,
     e.title && e.venue,
     cityLabel(t.locale, e),
   ]
@@ -162,16 +165,16 @@ export const eventDescription = (e: Event, lang: Lang) => {
   return [
     `WeTheGods · ${facts}.`,
     e.status && `${t.shows.status[e.status]}.`,
-    e.lineup?.length && `${t.shows.lineup}: ${['WeTheGods', ...e.lineup].join(', ')}.`,
+    e.lineup?.length && `${t.shows.lineupLabel}: ${['WeTheGods', ...e.lineup].join(', ')}.`,
     info?.replace(/\s+/g, ' ').trim(),
   ]
     .filter(Boolean)
     .join(' ');
 };
 
-/** Only physical events are marked up; an album release is not an online concert. */
+/** Keep archived pages searchable without advertising them as scheduled events. */
 export const eventJsonLd = (e: Event, url: string, lang: Lang) =>
-  e.venue && e.city
+  e.upcoming && e.venue && e.city
     ? {
         '@context': 'https://schema.org',
         '@type': e.type === 'show' ? 'MusicEvent' : 'Event',
@@ -199,12 +202,14 @@ export const eventJsonLd = (e: Event, url: string, lang: Lang) =>
           name: 'WeTheGods',
         },
         description: eventDescription(e, lang),
-        ...(e.tickets && {
-          offers: {
-            '@type': 'Offer',
-            url: e.tickets,
-            availability: `https://schema.org/${e.status === 'sold-out' ? 'SoldOut' : 'InStock'}`,
-          },
-        }),
+        ...(e.tickets &&
+          !e.inactive &&
+          (e.type === 'show' || e.type === 'party') && {
+            offers: {
+              '@type': 'Offer',
+              url: e.tickets,
+              ...(e.status === 'sold-out' && { availability: 'https://schema.org/SoldOut' }),
+            },
+          }),
       }
     : undefined;

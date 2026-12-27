@@ -53,7 +53,8 @@ assert.deepEqual(
 );
 const titles = new Set();
 const descriptions = new Set();
-let events = 0;
+const upcoming = new Set();
+const eventUrls = [];
 for (const file of htmlFiles) {
   const html = await readFile(new URL(file, dist), 'utf8');
   if (['index.html', 'cs/index.html', 'music/index.html', 'cs/music/index.html'].includes(file)) {
@@ -173,6 +174,13 @@ for (const file of htmlFiles) {
   }
   const path = file.replace(/index\.html$/, '');
   const url = new URL(`${base}${path}`, site).href;
+  if (path === 'shows/' || path === 'cs/shows/') {
+    for (const [tag] of html.matchAll(/<a\b[^>]*>/g)) {
+      const link = attributes(tag);
+      if (link.class?.split(/\s+/).includes('show__link'))
+        upcoming.add(new URL(link.href, site).href);
+    }
+  }
   assert.deepEqual(
     canonical.map((l) => l.href),
     [url],
@@ -236,7 +244,11 @@ for (const file of htmlFiles) {
         );
       }
       if (ld['@type'] === 'MusicEvent' || ld['@type'] === 'Event') {
-        events++;
+        assert.equal(ld.url, url, `${file}: event markup belongs only on its own page`);
+        eventUrls.push(url);
+        if (ld.eventStatus !== 'https://schema.org/EventScheduled')
+          assert(!ld.offers, `${file}: inactive events must not sell tickets`);
+        assert.notEqual(ld.offers?.availability, 'https://schema.org/InStock');
         assert(
           ld.location?.['@type'] === 'Place' &&
             ld.location.address.addressLocality &&
@@ -251,6 +263,7 @@ for (const file of htmlFiles) {
     }
   }
 }
+for (const url of eventUrls) assert(upcoming.has(url), `${url}: archived event markup`);
 for (const entry of entries) {
   const alternates = [...entry.matchAll(/<xhtml:link\b[^>]*>/g)].map((m) => attributes(m[0]));
   assert.deepEqual(
@@ -278,5 +291,5 @@ assert(
   'robots.txt sitemap target differs from the build',
 );
 console.log(
-  `Validated ${htmlFiles.length} HTML files, ${listed.length} sitemap URLs and ${events} physical event entries at ${new URL(base, site).href}`,
+  `Validated ${htmlFiles.length} HTML files, ${listed.length} sitemap URLs and ${eventUrls.length} physical event entries at ${new URL(base, site).href}`,
 );

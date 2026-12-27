@@ -1,12 +1,20 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Shows from '../../components/Shows.astro';
-import { langPaths, toLang } from '../../i18n';
+import { getEvents } from '../../content';
+import { dict, langPaths, toLang } from '../../i18n';
 
 export const getStaticPaths = langPaths;
 const lang = toLang(Astro.params.lang);
+const events = await getEvents();
+const t = dict[lang].shows;
+const description = events.upcoming.length
+  ? undefined
+  : events.past.length
+    ? t.archiveDescription
+    : `WeTheGods · ${t.emptyTitle} ${t.emptyText}`;
 ---
 
-<Base lang={lang} page="shows">
-  <Shows lang={lang} />
+<Base lang={lang} page="shows" description={description}>
+  <Shows lang={lang} events={events} />
 </Base>

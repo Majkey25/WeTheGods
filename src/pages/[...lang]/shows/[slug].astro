@@ -39,13 +39,14 @@ const directions = mapUrl(e);
 const city = cityLabel(t.locale, e);
 const description = eventDescription(e, lang);
 const ld = eventJsonLd(e, url, lang);
+const prefix = e.type === 'release' ? s.types.release : !e.upcoming ? s.archive : undefined;
 ---
 
 <Base
   lang={lang}
   page="shows"
   sub={e.slug}
-  title={`${e.name}${e.city ? `, ${e.city}` : ''} · ${date.short} — WeTheGods`}
+  title={`${prefix ? prefix + ' · ' : ''}${e.name}${e.city ? `, ${e.city}` : ''} · ${date.short} — WeTheGods`}
   description={description}
 >
   <article class="section event" aria-labelledby="event-title">
