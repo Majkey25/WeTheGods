@@ -118,12 +118,14 @@ const { youtube } = await getSettings();
 </section>
 
 <script>
+  const plainClick = (e: MouseEvent) =>
+    !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
   // Swap the thumbnail for the real player only when asked: no YouTube request until then.
   let active: { frame: HTMLIFrameElement; link: HTMLAnchorElement } | undefined;
   document.querySelectorAll<HTMLAnchorElement>('.yt').forEach((link) => {
     link.addEventListener('click', (e) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-        return;
+      if (!plainClick(e)) return;
       e.preventDefault();
       const frame = document.createElement('iframe');
       frame.src = `https://www.youtube-nocookie.com/embed/${link.dataset.yt}?autoplay=1&rel=0`;
@@ -140,16 +142,21 @@ const { youtube } = await getSettings();
 
   const cuts = document.querySelectorAll<HTMLButtonElement>('.cut');
   const clips = document.querySelectorAll<HTMLElement>('.screen .video');
-  cuts.forEach((cut, i) => {
-    cut.addEventListener('click', () => {
-      if (cut.getAttribute('aria-pressed') === 'true') return;
-      // A hidden iframe would keep playing the previous track.
-      active?.frame.replaceWith(active.link);
-      active = undefined;
-      cuts.forEach((button, j) => {
-        button.setAttribute('aria-pressed', String(i === j));
-        clips[j]!.hidden = i !== j;
-      });
+  const selectClip = (index: number) => {
+    if (!cuts[index] || cuts[index].getAttribute('aria-pressed') === 'true') return;
+    // A hidden iframe would keep playing the previous track.
+    active?.frame.replaceWith(active.link);
+    active = undefined;
+    cuts.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i === index));
+      clips[i]!.hidden = i !== index;
+    });
+  };
+  cuts.forEach((cut, i) => cut.addEventListener('click', () => selectClip(i)));
+  // The hero names the featured clip even if the visitor last chose another one.
+  document.querySelectorAll<HTMLAnchorElement>('.hero a[href="#videos"]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      if (plainClick(e)) selectClip(0);
     });
   });
 </script>

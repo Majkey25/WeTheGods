@@ -16,7 +16,14 @@ const middle = Math.floor(records.length / 2);
 ---
 
 {records[0] && (
-  <div class="deck" data-reveal role="group" aria-label={t.music.heading}>
+  <div
+    class="deck"
+    data-reveal
+    role="group"
+    aria-label={t.music.heading}
+    data-select={cs ? 'Vybrat nahrávku' : 'Select release'}
+    data-explore={t.music.details}
+  >
     <div class="rack">
       {records.map((record, i) => (
         <div
@@ -28,11 +35,9 @@ const middle = Math.floor(records.length / 2);
           <a
             href={record.link}
             data-music-open={record.detailId}
-            aria-haspopup="dialog"
-            aria-controls="music-details"
             rel="noopener"
             target="_blank"
-            aria-label={`${t.music.details}: ${record.title}`}
+            aria-label={`${t.music.listen}: ${record.title}`}
           >
             <ReleaseCover cover={record.cover} alt={record.title} />
           </a>
@@ -101,6 +106,7 @@ const middle = Math.floor(records.length / 2);
     const count = items.length;
     const releases = deck.querySelectorAll<HTMLElement>('.release');
     const middle = Math.floor(count / 2);
+    const { select: selectLabel, explore } = deck.dataset;
     let current = 0;
     function select(index: number) {
       const moveFocus =
@@ -109,7 +115,13 @@ const middle = Math.floor(records.length / 2);
       current = (index + count) % count;
       items.forEach((item, i) => {
         item.dataset.slot = String(((i - current + middle + count) % count) - middle);
-        item.querySelector('a')!.tabIndex = i === current ? 0 : -1;
+        const cover = item.querySelector('a')!;
+        cover.tabIndex = i === current ? 0 : -1;
+        cover.setAttribute(
+          'aria-label',
+          `${i === current ? explore : selectLabel}: ${item.dataset.title}`,
+        );
+        cover.setAttribute('aria-haspopup', i === current ? 'dialog' : 'false');
         releases[i]!.hidden = i !== current;
       });
       label.textContent = items[current]!.dataset.title ?? '';
@@ -160,8 +172,8 @@ const middle = Math.floor(records.length / 2);
     rack.addEventListener('dragstart', (e) => e.preventDefault());
     rack.addEventListener('pointerdown', (e) => {
       swiped = false;
-      drag =
-        e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
+      if (!e.isPrimary || e.button !== 0) return reset();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
     });
     // As in the gallery, cancel a horizontal fling before Chromium consumes the next tap.
     rack.addEventListener(
@@ -292,7 +304,7 @@ const middle = Math.floor(records.length / 2);
       background: linear-gradient(112deg, transparent 30%, #fff3 50%, transparent 70%);
       transform: translateX(-110%);
     }
-    .rack:not(.dragging) .sleeve a:hover::before {
+    .rack:not(.dragging) .sleeve:hover a::before {
       transform: translateX(110%);
       transition: transform 0.75s var(--ease);
     }
@@ -359,7 +371,7 @@ const middle = Math.floor(records.length / 2);
     }
   }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .rack:not(.dragging) .sleeve a:hover {
+    .rack:not(.dragging) .sleeve:hover a {
       transform: translateY(-3%) rotate(-2deg);
     }
   }

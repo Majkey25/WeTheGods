@@ -27,6 +27,7 @@ function setup() {
   const first = Object.assign(new VideoElement(), { dataset: { yt: 'aaaaaaaaaaa' } });
   const second = Object.assign(new VideoElement(), { dataset: { yt: 'bbbbbbbbbbb' } });
   const cards: VideoElement[] = [first, second];
+  const hero = new EventTarget();
   const clips = [{ hidden: false }, { hidden: true }];
   const cuts = clips.map(({ hidden }) => {
     let pressed = String(!hidden);
@@ -42,12 +43,13 @@ function setup() {
       if (selector === '.yt') return [first, second];
       if (selector === '.cut') return cuts;
       if (selector === '.screen .video') return clips;
+      if (selector === '.hero a[href="#videos"]') return [hero];
       return [];
     },
     createElement: () => new VideoElement(),
   };
   runInNewContext(outputText, { document });
-  return { first, second, cards, cuts, clips, focused: () => focused };
+  return { first, second, cards, cuts, clips, hero, focused: () => focused };
 }
 
 function click(link: EventTarget, options: MouseEventInit = {}) {
@@ -76,6 +78,17 @@ test('switching home clips removes the active player without loading the next on
   assert.notEqual(cards[1], second);
   click(cuts[0]!);
   assert.deepEqual(cards, [first, second]);
+});
+
+test('the hero link returns to the featured clip without autoplay or intercepting navigation', () => {
+  const { first, second, cards, cuts, clips, hero } = setup();
+  click(cuts[1]!);
+  click(second);
+  assert(!click(hero, { ctrlKey: true }).defaultPrevented);
+  assert.notEqual(cards[1], second);
+  assert(!click(hero).defaultPrevented);
+  assert.deepEqual(cards, [first, second]);
+  assert.equal(clips[0]?.hidden, false);
 });
 
 test('modified clicks leave navigation and the current player alone', () => {
