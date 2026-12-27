@@ -123,7 +123,7 @@ const { youtube } = await getSettings();
                   <Icon name="music" />
                 </a>
               ) : (
-                <span class="video__title fx">{v.title}</span>
+                <span class="video__title">{v.title}</span>
               )}
               <span class="label">{v.year}</span>
             </p>
@@ -400,7 +400,6 @@ const { youtube } = await getSettings();
     color: var(--muted);
     font: 600 clamp(1rem, 2.6vw, 1.55rem)/1.06 var(--font-display);
     transition: color 0.25s;
-    animation: none;
   }
   .cut__title {
     overflow-wrap: anywhere;

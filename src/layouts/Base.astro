@@ -264,26 +264,6 @@ const ld = [group, webpage].filter(Boolean);
           <path d={l.d} />
         </symbol>
       ))}
-      {[
-        { id: 'fx-rgb', dx: 8 },
-        { id: 'fx-rgb-2', dx: 4 },
-      ].map(({ id, dx }) => (
-        <filter id={id} x="-5%" y="0" width="110%" height="100%" color-interpolation-filters="sRGB">
-          <feColorMatrix
-            in="SourceGraphic"
-            values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"
-            result="r"
-          />
-          <feOffset in="r" dx={-dx} result="rs" />
-          <feColorMatrix
-            in="SourceGraphic"
-            values="0 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"
-            result="gb"
-          />
-          <feOffset in="gb" dx={dx} result="gbs" />
-          <feBlend in="rs" in2="gbs" mode="screen" />
-        </filter>
-      ))}
     </svg>
 
     {page === '' && <Intro />}
@@ -375,7 +355,7 @@ const ld = [group, webpage].filter(Boolean);
       <slot />
     </main>
 
-    <footer class="footer" data-loop>
+    <footer class="footer">
       <div class="footer__bg" aria-hidden="true">
         <Picture
           src={footerPhoto}
@@ -390,7 +370,7 @@ const ld = [group, webpage].filter(Boolean);
       </div>
       <div class="wrap footer__inner">
         <a href={pageUrl(lang)} class="footer__mark" aria-label="WeTheGods">
-          <Logo name="word" rgb />
+          <Logo name="word" />
         </a>
         <div class="footer__row label">
           <p>© {new Date().getFullYear()} WeTheGods</p>
@@ -401,9 +381,7 @@ const ld = [group, webpage].filter(Boolean);
               href="https://majkey25.github.io/init/"
               aria-label="Makey25"
             >
-              <span class="glitch" data-text="Makey25">
-                Makey25
-              </span>
+              Makey25
             </a>
           </p>
           <p>
@@ -477,7 +455,7 @@ const ld = [group, webpage].filter(Boolean);
         void transition.finished.then(finish, finish);
       });
 
-      // Reveal sections and fire the heading glitch once they scroll into view.
+      // Each scroll reveal runs once, including the homepage section titles.
       const io = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
@@ -488,14 +466,7 @@ const ld = [group, webpage].filter(Boolean);
         },
         { rootMargin: '0px 0px -12% 0px' },
       );
-      document.querySelectorAll('[data-reveal], .section__head').forEach((el) => io.observe(el));
-
-      // Looping glitches (footer logo, member portraits) only run while on screen.
-      const loops = new IntersectionObserver((entries) => {
-        for (const entry of entries)
-          entry.target.classList.toggle('is-visible', entry.isIntersecting);
-      });
-      document.querySelectorAll('[data-loop]').forEach((el) => loops.observe(el));
+      document.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
 
       const nav = document.getElementById('nav');
       if (nav) {
@@ -960,168 +931,12 @@ const ld = [group, webpage].filter(Boolean);
     display: block;
   }
 
-  /* Endless glitch: each layer runs two animations on separate transform properties with
-     co-prime durations, so the combined pattern takes minutes to repeat. Channels stay visible
-     (nothing flashes), everything is compositor-only and paused while off screen. */
-  .footer__mark :global(.rgb__ch) {
-    opacity: 0.85;
+  .footer__mark :global(svg) {
+    transition: transform 0.65s var(--ease);
   }
-
-  .footer__mark :global(.rgb__ch--a) {
-    animation:
-      fa-shift 1.7s steps(1) infinite paused,
-      fa-stretch 5.3s steps(1) infinite paused;
-  }
-
-  .footer__mark :global(.rgb__ch--b) {
-    animation:
-      fb-shift 2.3s steps(1) infinite paused,
-      fb-stretch 4.1s steps(1) infinite paused;
-  }
-
-  .footer__mark :global(svg:first-child) {
-    animation:
-      fm-skew 3.1s steps(1) infinite paused,
-      fm-jolt 6.7s steps(1) infinite paused;
-  }
-
-  .footer:global(.is-visible) .footer__mark :global(svg) {
-    animation-play-state: running;
-  }
-
-  @keyframes fa-shift {
-    0%,
-    100% {
-      translate: -3px 0;
-    }
-    9% {
-      translate: 2px 1px;
-    }
-    17% {
-      translate: -7px 0;
-    }
-    26% {
-      translate: -1px 0;
-    }
-    38% {
-      translate: 5px -1px;
-    }
-    47% {
-      translate: -2px 0;
-    }
-    58% {
-      translate: -9px 1px;
-    }
-    66% {
-      translate: 1px 0;
-    }
-    79% {
-      translate: -4px 0;
-    }
-    88% {
-      translate: 3px 1px;
-    }
-  }
-  @keyframes fb-shift {
-    0%,
-    100% {
-      translate: 3px 0;
-    }
-    11% {
-      translate: -2px -1px;
-    }
-    23% {
-      translate: 6px 0;
-    }
-    31% {
-      translate: 2px 1px;
-    }
-    44% {
-      translate: -5px 0;
-    }
-    53% {
-      translate: 4px 0;
-    }
-    61% {
-      translate: 8px -1px;
-    }
-    74% {
-      translate: -1px 0;
-    }
-    86% {
-      translate: 5px 1px;
-    }
-  }
-  @keyframes fa-stretch {
-    0%,
-    36%,
-    44%,
-    81%,
-    100% {
-      scale: 1;
-    }
-    38% {
-      scale: 1.04 1;
-    }
-    41% {
-      scale: 0.97 1.02;
-    }
-    83% {
-      scale: 1.02 0.98;
-    }
-  }
-  @keyframes fb-stretch {
-    0%,
-    21%,
-    29%,
-    67%,
-    100% {
-      scale: 1;
-    }
-    23% {
-      scale: 0.96 1.01;
-    }
-    26% {
-      scale: 1.03 1;
-    }
-    69% {
-      scale: 1.01 1.03;
-    }
-  }
-  @keyframes fm-skew {
-    0%,
-    18%,
-    27%,
-    61%,
-    70%,
-    100% {
-      transform: none;
-    }
-    21% {
-      transform: skewX(-3deg);
-    }
-    24% {
-      transform: skewX(2deg) scaleY(0.98);
-    }
-    64% {
-      transform: skewX(1.5deg);
-    }
-  }
-  @keyframes fm-jolt {
-    0%,
-    47%,
-    55%,
-    100% {
-      translate: 0 0;
-    }
-    49% {
-      translate: 8px 0;
-    }
-    51% {
-      translate: -5px 1px;
-    }
-    53% {
-      translate: 2px 0;
+  @media (prefers-reduced-motion: no-preference) {
+    .footer__mark:is(:hover, :focus-visible) :global(svg) {
+      transform: translateY(-0.4rem);
     }
   }
 
@@ -1135,66 +950,6 @@ const ld = [group, webpage].filter(Boolean);
     margin-block: -0.875rem;
     color: var(--fg);
     background-origin: content-box;
-  }
-
-  .footer__author .glitch {
-    pointer-events: none;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .footer__author:is(:hover, :focus-visible) .glitch {
-      animation: credit-jolt 0.9s steps(1);
-    }
-
-    .footer__author:is(:hover, :focus-visible) .glitch::before {
-      animation:
-        ch-a 0.9s steps(1),
-        credit-code 0.9s steps(1);
-      text-shadow: -2px 0 var(--ch-a);
-    }
-
-    .footer__author:is(:hover, :focus-visible) .glitch::after {
-      animation:
-        ch-b 0.9s steps(1),
-        credit-code 0.9s steps(1) reverse;
-      text-shadow: 2px 0 var(--ch-b);
-    }
-  }
-
-  @keyframes credit-jolt {
-    0%,
-    100% {
-      transform: none;
-    }
-    12%,
-    42% {
-      transform: translate(-5px, 1px) skewX(-16deg);
-    }
-    25%,
-    65% {
-      transform: translate(6px, -1px) skewX(12deg) scaleY(1.12);
-    }
-    78% {
-      transform: translate(-2px, 0) skewX(-5deg);
-    }
-  }
-
-  @keyframes credit-code {
-    0%,
-    100% {
-      content: attr(data-text);
-    }
-    12%,
-    42% {
-      content: '#7{*_}/';
-    }
-    25%,
-    65% {
-      content: 'M4K3Y25';
-    }
-    78% {
-      content: 'M#K%Y25';
-    }
   }
 
   .footer__top {

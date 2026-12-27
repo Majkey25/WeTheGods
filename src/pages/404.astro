@@ -25,11 +25,7 @@ const cuts = [0, 17, 26, 29, 38, 48, 50, 59, 62, 74, 81, 85, 100];
       </div>
       <Signal />
     </div>
-    <h1 class="h2">
-      <span class="glitch" data-text={en.notFound.title}>
-        {en.notFound.title}
-      </span>
-    </h1>
+    <h1 class="h2">{en.notFound.title}</h1>
     <p class="label">
       <span class="sr-only">404 · </span>
       {en.notFound.text} <span lang="cs">{cs.notFound.text}</span>
@@ -269,10 +265,6 @@ const cuts = [0, 17, 26, 29, 38, 48, 50, 59, 62, 74, 81, 85, 100];
       animation: none;
       text-shadow: none;
     }
-  }
-
-  .lost :global(.glitch) {
-    animation: jitter 0.55s steps(1) 0.3s;
   }
 
   .lost__cta {

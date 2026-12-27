@@ -45,7 +45,7 @@ const href = (url: string) =>
     </p>
     <h1 id="hero-title" class="hero__title">
       <span class="sr-only">WeTheGods</span>
-      <Logo name="word" rgb class="hero__logo" />
+      <Logo name="word" />
     </h1>
     <p class="hero__tagline">{pick(settings.hero_tagline_en, settings.hero_tagline_cs)}</p>
     {settings.hero_buttons.length > 0 && (
@@ -219,36 +219,26 @@ const href = (url: string) =>
     border-radius: 50%;
     background: var(--ch-a);
     box-shadow: 0 0 0.8rem var(--ch-a);
-    animation: blink 2.4s steps(1) infinite;
   }
 
   .hero__title {
     width: min(100%, 64rem);
   }
 
-  .hero__logo {
+  .hero__title :global(svg) {
     width: 100%;
     color: var(--fg);
+    animation: wordmark 0.85s var(--ease);
   }
 
-  .hero__logo :global(.rgb__ch--a) {
-    animation: ch-a 0.6s steps(1) 1.65s;
+  :global(.js:has(.intro)) .hero__title :global(svg) {
+    animation-play-state: paused;
   }
 
-  .hero__logo :global(.rgb__ch--b) {
-    animation: ch-b 0.6s steps(1) 1.65s;
-  }
-
-  :global(.no-intro) .hero__logo :global(.rgb__ch) {
-    animation-delay: 0.3s;
-  }
-
-  .hero__title:hover .hero__logo :global(.rgb__ch--a) {
-    animation: ch-a 0.6s steps(1);
-  }
-
-  .hero__title:hover .hero__logo :global(.rgb__ch--b) {
-    animation: ch-b 0.6s steps(1);
+  @keyframes wordmark {
+    from {
+      transform: translateY(0.75rem) scale(0.98);
+    }
   }
 
   .hero__tagline {
@@ -317,16 +307,6 @@ const href = (url: string) =>
 
   .hero__toggle[data-paused='true'] :global(.hero__play) {
     display: block;
-  }
-
-  @keyframes blink {
-    0%,
-    70% {
-      opacity: 1;
-    }
-    85% {
-      opacity: 0.25;
-    }
   }
 
   @media (width <= 40rem) {

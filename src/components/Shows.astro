@@ -54,7 +54,7 @@ const detail = (e: Event) => `${pageUrl(lang, 'shows')}${e.slug}/`;
               <div class="show__where">
                 {e.type !== 'show' && <p class="show__type label">{t.shows.types[e.type]}</p>}
                 <a class="show__link" href={detail(e)}>
-                  <span class="show__venue fx">{e.name}</span>
+                  <span class="show__venue">{e.name}</span>
                 </a>
                 {place && <p class="label">{place}</p>}
                 {e.lineup && (
@@ -91,6 +91,7 @@ const detail = (e: Event) => `${pageUrl(lang, 'shows')}${e.slug}/`;
             widths={[480, 800, 1200]}
             sizes="(width <= 48rem) 100vw, 65vw"
             loading="eager"
+            fetchpriority="high"
           />
         )}
         <p class="empty__title">{t.shows.emptyTitle}</p>
@@ -120,7 +121,7 @@ const detail = (e: Event) => `${pageUrl(lang, 'shows')}${e.slug}/`;
                 <time class="label" datetime={e.date}>
                   {dateParts(t.locale, e.date).short}
                 </time>
-                <span class="past__venue fx">
+                <span class="past__venue">
                   {e.name}
                   {e.type !== 'show' && <span class="label"> · {t.shows.types[e.type]}</span>}
                 </span>
@@ -284,6 +285,7 @@ const detail = (e: Event) => `${pageUrl(lang, 'shows')}${e.slug}/`;
   }
   .stage :global(picture) {
     z-index: -2;
+    overflow: clip;
   }
   .stage .empty__title {
     max-width: 55%;
@@ -294,7 +296,8 @@ const detail = (e: Event) => `${pageUrl(lang, 'shows')}${e.slug}/`;
   }
   @keyframes soundcheck {
     from {
-      transform: scale(1.13) translateY(3%);
+      scale: 1.13;
+      translate: 0 3%;
     }
   }
   @media (prefers-reduced-motion: no-preference) {

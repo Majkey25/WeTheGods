@@ -14,10 +14,8 @@ const { id, title, as: Heading, more } = Astro.props;
 ---
 
 <header class="section__head">
-  <Heading id={id} class="h2">
-    <span class="glitch" data-text={title}>
-      {title}
-    </span>
+  <Heading id={id} class="h2" data-reveal={Heading === 'h2' || undefined}>
+    {title}
   </Heading>
   <slot />
   {more && (
