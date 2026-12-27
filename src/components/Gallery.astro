@@ -482,6 +482,8 @@ const sizes = (i: number) =>
   .gallery li {
     grid-column: span 4;
     aspect-ratio: 3 / 2;
+    /* Keep the same containing block when each tile starts its layout animation. */
+    transform: translate(0);
     transform-origin: top left;
   }
 

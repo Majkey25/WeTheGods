@@ -1,7 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import { Picture } from 'astro:assets';
-import stage from '../assets/gallery/rfp25-arms-up.jpg';
+import { getCollection } from 'astro:content';
 import SectionHead from './SectionHead.astro';
 import { cityLabel, dateParts, getEvents, getSettings, type Event } from '../content';
 import { dict, pageUrl, type Lang } from '../i18n';
@@ -19,6 +19,12 @@ const { upcoming, past } = Astro.props.events ?? (await getEvents());
 const settings = await getSettings();
 // The home page teaser shows the next three dates only.
 const shown = compact ? upcoming.slice(0, 3) : upcoming;
+// The stage photo can be removed in Pages CMS along with its gallery entry.
+const stage =
+  !compact && !shown.length
+    ? (await getCollection('gallery')).find(({ data }) => data.image.src.includes('rfp25-arms-up.'))
+        ?.data.image
+    : undefined;
 const detail = (e: Event) => `${pageUrl(lang, 'shows')}${e.slug}/`;
 ---
 
@@ -75,8 +81,8 @@ const detail = (e: Event) => `${pageUrl(lang, 'shows')}${e.slug}/`;
         })}
       </ul>
     ) : (
-      <div class:list={['empty', { stage: !compact }]} data-reveal={compact || undefined}>
-        {!compact && (
+      <div class:list={['empty', { stage: !!stage }]} data-reveal={compact || undefined}>
+        {stage && (
           <Picture
             src={stage}
             alt=""

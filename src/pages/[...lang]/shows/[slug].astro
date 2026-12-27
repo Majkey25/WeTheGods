@@ -152,7 +152,7 @@ const prefix = e.type === 'release' ? s.types.release : !e.upcoming ? s.archive 
               </span>
             </div>
             <div class="stub__tear">
-              <span>{e.upcoming ? s.types[e.type] : s.archive}</span>
+              <span>{prefix ?? s.types[e.type]}</span>
               <span>{e.date.slice(0, 4)}</span>
             </div>
           </div>
