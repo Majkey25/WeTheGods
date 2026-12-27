@@ -148,7 +148,9 @@ const sizes = (i: number) =>
         panel.setAttribute('data-open', '');
         active = panel;
       };
-      panel.addEventListener('pointerenter', (event) => {
+      // Closing the lightbox can fire pointerenter under a stationary mouse
+      // after Tab has already focused the next photo.
+      panel.addEventListener('pointermove', (event) => {
         if (event.pointerType === 'mouse') expand();
       });
       panel.addEventListener('focusin', expand);

@@ -63,11 +63,12 @@ test('only one panel expands across pointer gaps, touch and keyboard focus', () 
     querySelectorAll: () => [],
   };
   runInNewContext(outputText, { document, matchMedia: () => ({ matches: false }) });
-  panels[2]!.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
+  panels[2]!.dispatchEvent(Object.assign(new Event('pointermove'), { pointerType: 'mouse' }));
   panels[2]!.dispatchEvent(new Event('pointerleave'));
-  panels[0]!.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'touch' }));
+  panels[0]!.dispatchEvent(Object.assign(new Event('pointermove'), { pointerType: 'touch' }));
   assert.deepEqual([...expanded], [2]);
   panels[1]!.dispatchEvent(new Event('focusin'));
+  panels[2]!.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
   assert.deepEqual([...expanded], [1]);
 });
 

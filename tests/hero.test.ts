@@ -96,6 +96,11 @@ test('skipping the intro from Replay cannot reactivate it and Tab stays native',
     assert(!intro.isConnected);
     assert.equal(event.defaultPrevented, key !== 'Tab');
   }
+  replay.dispatchEvent(new Event('click'));
+  intro.dispatchEvent(new Event('pointerdown'));
+  assert(intro.isConnected, 'keep the overlay over controls until tap completion');
+  intro.dispatchEvent(new Event('click'));
+  assert(!intro.isConnected);
 });
 
 function setup({ reducedMotion = false, saveData = false } = {}) {

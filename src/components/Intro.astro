@@ -47,7 +47,8 @@ const shards = [
         events.abort();
       };
       intro.addEventListener('animationend', (e) => e.target === intro && done(), options);
-      intro.addEventListener('pointerdown', done, options);
+      // Keep the touch target in place until the tap is complete.
+      intro.addEventListener('click', done, options);
       window.addEventListener(
         'keydown',
         (event) => {
