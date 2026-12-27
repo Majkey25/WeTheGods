@@ -12,6 +12,97 @@ const { outputText } = transpileModule(script, {
   compilerOptions: { target: ScriptTarget.ES2022 },
 });
 
+test('homepage intro respects reload and navigation intervals without consuming deep links', async () => {
+  const layout = await readFile(new URL('../src/layouts/Base.astro', import.meta.url), 'utf8');
+  const init = layout.match(/<script is:inline>([\s\S]*?)<\/script>/)?.[1];
+  assert(init);
+  const now = 2_000_000;
+  const visit = (type: string, elapsed: number, hash = '', home = true) => {
+    const classes = new Set<string>();
+    const storage = new Map([['wtg-intro', String(now - elapsed)]]);
+    runInNewContext(init, {
+      document: {
+        documentElement: {
+          classList: classes,
+          dataset: {},
+          hasAttribute: (key: string) => home && key === 'data-home',
+        },
+      },
+      Date: { now: () => now },
+      performance: { getEntriesByType: () => [{ type }] },
+      location: { hash },
+      localStorage: { getItem: () => null },
+      sessionStorage: { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) },
+    });
+    if (!home || classes.has('no-intro')) {
+      assert.equal(storage.get('wtg-intro'), String(now - elapsed));
+      return false;
+    }
+    assert.equal(storage.get('wtg-intro'), String(now));
+    return true;
+  };
+  assert(!visit('reload', 19_999));
+  assert(visit('reload', 20_000));
+  assert(!visit('navigate', 899_999));
+  assert(visit('navigate', 900_000));
+  assert(!visit('navigate', now, '#music'));
+  assert(!visit('back_forward', now));
+  assert(!visit('navigate', now, '', false));
+});
+
+test('skipping the intro from Replay cannot reactivate it and Tab stays native', async () => {
+  const src = await readFile(new URL('../src/components/Intro.astro', import.meta.url), 'utf8');
+  const code = transform(src).scripts.find((s) => s.type === 'inline')?.code;
+  assert(code);
+  const replay = new EventTarget();
+  const intro = Object.assign(new EventTarget(), {
+    isConnected: true,
+    remove() {
+      this.isConnected = false;
+    },
+  });
+  const document = {
+    documentElement: { classList: { contains: () => true, remove() {} } },
+    querySelector: (s: string) => (s === '.intro' ? intro : replay),
+    body: {
+      prepend() {
+        intro.isConnected = true;
+      },
+    },
+  };
+  const sessionStorage = {
+    setItem: () => {
+      throw new Error('Storage disabled');
+    },
+  };
+  // Dispatch the bubbled keydown on the focused button.
+  runInNewContext(
+    transpileModule(code, { compilerOptions: { target: ScriptTarget.ES2022 } }).outputText,
+    {
+      window: replay,
+      document,
+      sessionStorage,
+      AbortController,
+      setTimeout,
+      clearTimeout,
+      matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+    },
+  );
+  for (const key of ['Enter', ' ', 'Tab']) {
+    replay.dispatchEvent(new Event('click'));
+    assert(intro.isConnected);
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key });
+    replay.dispatchEvent(event);
+    assert(!intro.isConnected);
+    assert.equal(event.defaultPrevented, key !== 'Tab');
+  }
+  replay.dispatchEvent(new Event('click'));
+  intro.dispatchEvent(new Event('pointerdown'));
+  assert(intro.isConnected, 'keep the overlay over controls until tap completion');
+  intro.dispatchEvent(new Event('click'));
+  assert(!intro.isConnected);
+});
+
 function setup({ reducedMotion = false, saveData = false } = {}) {
   const attributes = new Map([['aria-label', 'Pause']]);
   const button = Object.assign(new EventTarget(), {

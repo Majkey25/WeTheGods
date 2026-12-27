@@ -49,6 +49,29 @@ function setup() {
   return { link, dialog, closeButton, caption };
 }
 
+test('only one panel expands across pointer gaps, touch and keyboard focus', () => {
+  const expanded = new Set<number>([0]);
+  const panels = [0, 1, 2].map((id) =>
+    Object.assign(new EventTarget(), {
+      setAttribute: () => expanded.add(id),
+      removeAttribute: () => expanded.delete(id),
+    }),
+  );
+  const film = { querySelector: () => panels[0], querySelectorAll: () => panels };
+  const document = {
+    querySelector: (selector: string) => (selector === '.film' ? film : null),
+    querySelectorAll: () => [],
+  };
+  runInNewContext(outputText, { document, matchMedia: () => ({ matches: false }) });
+  panels[2]!.dispatchEvent(Object.assign(new Event('pointermove'), { pointerType: 'mouse' }));
+  panels[2]!.dispatchEvent(new Event('pointerleave'));
+  panels[0]!.dispatchEvent(Object.assign(new Event('pointermove'), { pointerType: 'touch' }));
+  assert.deepEqual([...expanded], [2]);
+  panels[1]!.dispatchEvent(new Event('focusin'));
+  panels[2]!.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
+  assert.deepEqual([...expanded], [1]);
+});
+
 test('only an unmodified primary click opens the photo viewer', () => {
   const { link, dialog } = setup();
 

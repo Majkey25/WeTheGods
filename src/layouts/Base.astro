@@ -40,8 +40,20 @@ const ogAlt =
     : 'WeTheGods wordmark over a live concert photograph';
 const settings = await getSettings();
 const navPages = pages.filter((p) => p !== '');
-// Prerender a page when the visitor hovers its link, so navigation feels instant (Chromium).
-const speculation = { prerender: [{ where: { href_matches: `${base}*` }, eagerness: 'moderate' }] };
+// A hidden prerender would run the homepage intro and its timer before the visit.
+const speculation = {
+  prerender: [
+    {
+      where: {
+        and: [
+          { href_matches: `${base}*` },
+          { not: { href_matches: langs.map((l) => pageUrl(l)) } },
+        ],
+      },
+      eagerness: 'moderate',
+    },
+  ],
+};
 
 const isBandPage = page === '' || page === 'about' || page === 'music';
 const [about] = isBandPage ? await getCollection('about') : [];
@@ -97,7 +109,7 @@ const ld = about && {
 ---
 
 <!doctype html>
-<html lang={lang} data-theme="dark">
+<html lang={lang} data-theme="dark" data-home={page === '' || undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -160,8 +172,15 @@ const ld = about && {
         let theme = 'dark';
         try {
           theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
-          if (sessionStorage.getItem('wtg-intro')) d.classList.add('no-intro');
-          else sessionStorage.setItem('wtg-intro', '1');
+          if (d.hasAttribute('data-home')) {
+            const visit = performance.getEntriesByType('navigation')[0]?.type;
+            const last = Number(sessionStorage.getItem('wtg-intro'));
+            // A deliberate refresh can bring the intro back. Keep quick repeats and deep links clear.
+            const interval = visit === 'reload' ? 20000 : 15 * 60000;
+            if (location.hash || visit === 'back_forward' || Date.now() - last < interval)
+              d.classList.add('no-intro');
+            else sessionStorage.setItem('wtg-intro', String(Date.now()));
+          }
         } catch {}
         d.dataset.theme = theme;
         if (theme === 'light')
@@ -231,8 +250,8 @@ const ld = about && {
                   href={pageUrl(lang, p)}
                   aria-current={p === page ? 'page' : undefined}
                 >
-                  <Icon name={p} />
-                  {t.nav[p]}
+                  <Icon name={p} class={`nav-icon--${p}`} />
+                  <span>{t.nav[p]}</span>
                 </a>
               </li>
             ))}
@@ -378,27 +397,6 @@ const ld = about && {
         void transition.finished.then(finish, finish);
       });
 
-      // Intro: any input skips it; it leaves the DOM once finished.
-      const intro = document.querySelector('.intro');
-      if (intro) {
-        if (reduced.matches || root.classList.contains('no-intro')) intro.remove();
-        else {
-          const events = new AbortController();
-          const done = () => {
-            intro.remove();
-            events.abort();
-          };
-          intro.addEventListener('animationend', (e) => e.target === intro && done(), {
-            signal: events.signal,
-          });
-          intro.addEventListener('pointerdown', done, { signal: events.signal });
-          addEventListener('keydown', done, { once: true, signal: events.signal });
-          reduced.addEventListener('change', (event) => event.matches && done(), {
-            signal: events.signal,
-          });
-        }
-      }
-
       // Reveal sections and fire the heading glitch once they scroll into view.
       const io = new IntersectionObserver(
         (entries) => {
@@ -504,10 +502,27 @@ const ld = about && {
     transition: color 0.2s;
   }
 
-  .nav__link[aria-current] {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.5em;
+  .nav__link span {
+    position: relative;
+  }
+  .nav__link span::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -0.5em;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      var(--ch-b) 3px,
+      currentColor 3px calc(100% - 3px),
+      var(--ch-a) 0
+    );
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.36s var(--ease);
+  }
+  .nav__link:is(:hover, :focus-visible, [aria-current]) span::after {
+    transform: scaleX(1);
+    transform-origin: left;
   }
 
   .nav__link :global(svg),
@@ -525,8 +540,34 @@ const ld = about && {
     transform: translateY(-2px);
   }
 
-  .nav__list li:first-child .nav__link:is(:hover, :focus-visible) :global(svg) {
-    transform: rotate(120deg);
+  .nav__link:is(:hover, :focus-visible) :global(.nav-icon--music) {
+    transform: rotate(170deg);
+  }
+  .nav__link:is(:hover, :focus-visible) :global(.nav-icon--shows path) {
+    transform-origin: center;
+    animation: sound-check 0.5s ease;
+  }
+  .nav__link:is(:hover, :focus-visible) :global(.nav-icon--gallery) {
+    transform: rotate(-12deg) scale(1.16);
+  }
+  .nav__link:is(:hover, :focus-visible) :global(.nav-icon--videos path),
+  .nav__link:is(:hover, :focus-visible) :global(.nav-icon--about circle) {
+    transform: translateX(1.7px);
+  }
+  .nav__link:is(:hover, :focus-visible) :global(.nav-icon--contact) {
+    transform: translate(2px, -3px) rotate(-12deg);
+  }
+  .nav__link :global(svg :is(path, circle)) {
+    transition: transform 0.32s var(--ease);
+  }
+  @keyframes sound-check {
+    25%,
+    70% {
+      transform: scaleY(0.52);
+    }
+    48% {
+      transform: scaleY(1.22);
+    }
   }
   @media (60rem < width <= 70rem) {
     .nav__link {
@@ -713,8 +754,11 @@ const ld = about && {
     }
 
     .nav__link[aria-current] {
-      text-decoration: none;
       color: var(--muted);
+    }
+
+    .nav__link span::after {
+      bottom: -0.11em;
     }
 
     .nav:popover-open {
