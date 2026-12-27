@@ -151,7 +151,7 @@ export const nextDay = (date: string) => {
 export const eventDescription = (e: Event, lang: Lang) => {
   const t = dict[lang];
   const facts = [
-    !e.upcoming && t.shows.archive,
+    !e.upcoming && e.type !== 'release' && t.shows.archive,
     t.shows.types[e.type],
     e.name,
     dateParts(t.locale, e.date).long,

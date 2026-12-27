@@ -62,7 +62,7 @@ const en = {
     archive: 'Archive',
     lineupLabel: 'Line-up',
     archiveDescription:
-      'Browse past WeTheGods shows by date, venue and line-up. Follow the band on Instagram for new dates or get in touch about booking.',
+      'Browse past WeTheGods shows by date and city. Open a show for the venue and any published line-up. Follow the band on Instagram for new dates.',
     tickets: 'Tickets',
     with: 'with',
     status: {
@@ -244,9 +244,9 @@ const cs: Dict = {
     follow: 'Sledovat na Instagramu',
     past: 'Proběhlé koncerty',
     archive: 'Archiv',
-    lineupLabel: 'Sestava',
+    lineupLabel: 'Kapely',
     archiveDescription:
-      'V archivu WeTheGods najdete data koncertů, místa a další kapely. Nové termíny oznamujeme na Instagramu. Můžete nám také napsat kvůli bookingu.',
+      'V archivu WeTheGods najdete koncerty podle data a města. V detailu je místo konání a případně i další kapely. Nové termíny oznamujeme na Instagramu.',
     tickets: 'Vstupenky',
     with: 's',
     status: {
