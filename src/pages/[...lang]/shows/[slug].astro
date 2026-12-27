@@ -64,9 +64,7 @@ const prefix = e.type === 'release' ? s.types.release : !e.upcoming ? s.archive 
         <span class="event__type">{s.types[e.type]}</span> · {date.long}
       </p>
       <h1 id="event-title" class="h2 event__title">
-        <span class="glitch" data-text={heading}>
-          {heading}
-        </span>
+        {heading}
       </h1>
       {e.status && <p class="event__status label">[{s.status[e.status]}]</p>}
 
@@ -135,7 +133,7 @@ const prefix = e.type === 'release' ? s.types.release : !e.upcoming ? s.archive 
         </div>
 
         {e.poster ? (
-          <figure class="event__poster fx-img">
+          <figure class="event__poster">
             <Picture
               src={e.poster}
               formats={['avif']}
@@ -340,6 +338,14 @@ const prefix = e.type === 'release' ? s.types.release : !e.upcoming ? s.archive 
 
   .event__poster :global(img) {
     width: 100%;
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .event__poster :global(img) {
+      transition: transform 0.7s var(--ease);
+    }
+    .event__poster:hover :global(img) {
+      transform: scale(1.025);
+    }
   }
 
   @media (width <= 56rem) {

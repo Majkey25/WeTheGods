@@ -71,7 +71,7 @@ const fullDate = (iso: string) =>
             <p class="label">
               {t.music.kinds[ep.type]} · <time datetime={ep.date}>{fullDate(ep.date)}</time>
             </p>
-            <h2 class="feature__title fx">{ep.title}</h2>
+            <h2 class="feature__title">{ep.title}</h2>
             {featuredDescription && <p class="feature__description">{featuredDescription}</p>}
             {ep.songs.length > 0 && (
               <TrackList songs={ep.songs} link={ep.link} lang={lang} onPage />
@@ -114,7 +114,7 @@ const fullDate = (iso: string) =>
           {singles.map((r) => (
             <li id={ep.songs.some((song) => song.slug === r.detailId) ? undefined : r.detailId}>
               <a
-                class="single fx-img"
+                class="single"
                 href={r.link}
                 data-music-open={r.detailId}
                 aria-haspopup="dialog"
@@ -125,7 +125,7 @@ const fullDate = (iso: string) =>
                 <span class="single__cover">
                   <ReleaseCover cover={r.cover} alt="" />
                 </span>
-                <span class="single__title fx">{r.title}</span>
+                <span class="single__title">{r.title}</span>
                 <span class="label">
                   {t.music.kinds[r.type]} · {r.date.slice(0, 4)}
                 </span>
@@ -168,6 +168,8 @@ const fullDate = (iso: string) =>
     position: relative;
     width: 76%;
     aspect-ratio: 1;
+    /* Keep the record behind the sleeve while the artwork decodes. */
+    background: var(--panel);
     box-shadow: 6px 6px 22px #0007;
     transition: transform 0.6s var(--ease);
   }
@@ -180,33 +182,57 @@ const fullDate = (iso: string) =>
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background:
-      repeating-radial-gradient(circle, transparent 0 2px, #ffffff14 2px 3px, #0003 3px 4px),
-      conic-gradient(
-        from 25deg,
-        #121214,
-        #505054 36deg,
-        #151517 65deg,
-        #070709 130deg,
-        #38383b 158deg,
-        #101012 202deg,
-        #55555a 236deg,
-        #101012 280deg,
-        #38383b 327deg,
-        #121214
-      );
-    box-shadow:
-      inset 0 0 0 2px #49494b,
-      inset 0 0 0 7px #101012,
-      0 9px 28px #0006;
+    box-shadow: 0 9px 28px #0006;
     transform: translateX(34%);
     transition: transform 0.68s var(--ease);
     animation: press 0.95s var(--ease);
+  }
+  /* Rotate the light and label without resampling the fine grooves on every frame. */
+  .vinyl::before,
+  .vinyl::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+  }
+  .vinyl::before {
+    background: conic-gradient(
+      from 25deg,
+      #121214,
+      #505054 36deg,
+      #151517 65deg,
+      #070709 130deg,
+      #38383b 158deg,
+      #101012 202deg,
+      #55555a 236deg,
+      #101012 280deg,
+      #38383b 327deg,
+      #121214
+    );
+  }
+  .vinyl::after {
+    background: repeating-radial-gradient(
+      circle,
+      transparent 0 2px,
+      #ffffff14 2px 3px,
+      #0003 3px 4px
+    );
+    box-shadow:
+      inset 0 0 0 2px #49494b,
+      inset 0 0 0 7px #101012;
+  }
+  .vinyl::before,
+  .vinyl__label {
+    transform: rotate(var(--turn, 0deg));
+    transition: transform 0.68s var(--ease);
+    animation: spin 0.95s var(--ease);
   }
   .vinyl__label {
     width: 32%;
     aspect-ratio: 1;
     border-radius: 50%;
+    overflow: clip;
     display: grid;
     place-items: center;
     background: radial-gradient(circle, #131315 0 3%, #fff8 3% 4%, transparent 4%), var(--ch-a);
@@ -216,15 +242,22 @@ const fullDate = (iso: string) =>
     width: 48%;
     transform: translateY(-45%);
   }
+  /* Keep the entrance independent of the transform transitions on hover. */
   @keyframes press {
     from {
-      transform: translateX(0) rotate(-120deg);
+      translate: -34% 0;
+    }
+  }
+  @keyframes spin {
+    from {
+      rotate: -120deg;
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .feature:has(.tracks a:is(:hover, :focus-visible)) .vinyl,
+    .feature:has(.tracks:hover, .tracks a:focus-visible) .vinyl,
     .feature__cover:is(:hover, :focus-visible) .vinyl {
-      transform: translateX(42%) rotate(165deg);
+      transform: translateX(42%);
+      --turn: 165deg;
     }
     .feature__cover:is(:hover, :focus-visible) :global(picture) {
       transform: translateX(-2%) rotate(-3deg);
@@ -316,9 +349,7 @@ const fullDate = (iso: string) =>
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition:
-      transform 0.6s var(--ease),
-      filter 0.3s;
+    transition: transform 0.6s var(--ease);
   }
 
   .single__title {
