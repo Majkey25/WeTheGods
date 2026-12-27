@@ -8,7 +8,7 @@ import Intro from '../components/Intro.astro';
 import Logo from '../components/Logo.astro';
 import { dict, langs, pages, pageUrl, type Lang, type Page } from '../i18n';
 import { logos } from '../logo';
-import { getReleases, getSettings } from '../content';
+import { getClips, getMusicCatalog, getSettings } from '../content';
 
 interface Props {
   lang: Lang;
@@ -16,11 +16,12 @@ interface Props {
   page?: Page;
   /** Sub-path under the page, e.g. an event slug under /shows/. */
   sub?: string;
+  breadcrumb?: string;
   title?: string;
   description?: string;
 }
 
-const { lang, page, sub, title, description: pageDescription } = Astro.props;
+const { lang, page, sub, title, breadcrumb, description: pageDescription } = Astro.props;
 const here = (l: Lang) => `${pageUrl(l, page ?? '')}${sub ? `${sub}/` : ''}`;
 const t = dict[lang];
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
@@ -58,13 +59,24 @@ const speculation = {
 const isBandPage = page === '' || page === 'about' || page === 'music';
 const [about] = isBandPage ? await getCollection('about') : [];
 const members = page === 'about' ? await getCollection('members') : [];
-const releases = page === '' || page === 'music' ? await getReleases() : [];
+const releases = page === '' || page === 'music' ? await getMusicCatalog() : [];
+const clips = page === 'videos' ? await getClips() : [];
 const bandId = url(`${pageUrl('en')}#band`);
+const band = { '@type': 'MusicGroup', '@id': bandId, name: 'WeTheGods' };
+const website = {
+  '@type': 'WebSite',
+  '@id': url(`${pageUrl('en')}#website`),
+  url: url(pageUrl('en')),
+  name: 'WeTheGods',
+  inLanguage: langs,
+  publisher: band,
+};
 const albums = await Promise.all(
   (page === '' ? releases.slice(0, 1) : releases).map(async (r, i) => ({
     '@type': 'MusicAlbum',
     '@id': r.link,
     name: r.title,
+    description: r[`description_${lang}`],
     datePublished: r.date,
     albumReleaseType: `https://schema.org/${{ album: 'AlbumRelease', ep: 'EPRelease', single: 'SingleRelease' }[r.type]}`,
     url: r.link,
@@ -72,40 +84,93 @@ const albums = await Promise.all(
       (await getImage({ src: r.cover, width: Math.min(700, r.cover.width), format: 'webp' })).src,
     ),
     byArtist: { '@id': bandId },
-    ...(r.platforms?.length && { sameAs: r.platforms.map((p) => p.url) }),
+    ...(r.releaseLinks.length && { sameAs: r.releaseLinks }),
     ...(i === 0 &&
-      r.tracks?.length && {
-        numTracks: r.tracks.length,
-        track: r.tracks.map((name) => ({
+      r.songs.length && {
+        numTracks: r.songs.length,
+        track: r.songs.map((song) => ({
           '@type': 'MusicRecording',
-          name,
+          '@id': url(`${pageUrl('en', 'music')}#${song.slug}`),
+          url: url(`${pageUrl(lang, 'music')}#${song.slug}`),
+          name: song.title,
           byArtist: { '@id': bandId },
         })),
       }),
   })),
 );
-const ld = about && {
+const group = about && {
   '@context': 'https://schema.org',
-  '@type': 'MusicGroup',
-  '@id': bandId,
-  name: 'WeTheGods',
+  ...band,
   alternateName: ['We The Gods', 'WETHEGODS', 'WTG'],
   url: url(pageUrl('en')),
   image: ogImage,
-  description: lang === 'cs' ? about.data.lead_cs : about.data.lead_en,
-  genre: about.data.genre_en,
+  description:
+    lang === 'cs'
+      ? `WeTheGods · ${about.data.genre_cs} · ${about.data.origin_cs} · od roku ${about.data.formed}`
+      : `WeTheGods · ${about.data.genre_en} · ${about.data.origin_en} · since ${about.data.formed}`,
+  genre: about.data[`genre_${lang}`],
   foundingDate: about.data.formed,
-  foundingLocation: { '@type': 'Place', name: about.data.origin_en },
+  foundingLocation: { '@type': 'Place', name: about.data[`origin_${lang}`] },
   sameAs: settings.socials.map((s) => s.url),
   ...(members.length && {
     member: members.map(({ data }) => ({
       '@type': 'Person',
       name: data.name,
+      jobTitle: data[`role_${lang}`],
       ...(data.nickname && { alternateName: data.nickname }),
     })),
   }),
   ...(albums.length && { album: albums }),
 };
+const canonical = url(here(lang));
+const trail = page && [
+  { name: 'WeTheGods', item: url(pageUrl(lang)) },
+  { name: t.nav[page], item: url(pageUrl(lang, page)) },
+  ...(sub ? [{ name: breadcrumb ?? pageTitle, item: canonical }] : []),
+];
+const webpage = page !== undefined && {
+  '@context': 'https://schema.org',
+  '@type':
+    page === 'about'
+      ? 'AboutPage'
+      : page === 'contact'
+        ? 'ContactPage'
+        : page === 'gallery'
+          ? 'ImageGallery'
+          : page && !sub
+            ? 'CollectionPage'
+            : 'WebPage',
+  '@id': `${canonical}#page`,
+  url: canonical,
+  inLanguage: lang,
+  name: pageTitle,
+  description,
+  isPartOf: website,
+  about: band,
+  ...(trail && {
+    breadcrumb: {
+      '@type': 'BreadcrumbList',
+      itemListElement: trail.map((item, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        ...item,
+      })),
+    },
+  }),
+  ...(clips.length && {
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: clips.map((clip, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: clip.title,
+        url: `${canonical}#clip-${clip.youtube}`,
+        sameAs: `https://www.youtube.com/watch?v=${clip.youtube}`,
+      })),
+    },
+  }),
+};
+const ld = [group, webpage].filter(Boolean);
 ---
 
 <!doctype html>
@@ -187,7 +252,7 @@ const ld = about && {
           document.querySelector('meta[name="theme-color"]').setAttribute('content', '#efede7');
       })();
     </script>
-    {ld && (
+    {ld.length > 0 && (
       <script type="application/ld+json" set:html={JSON.stringify(ld).replace(/</g, '\\u003c')} />
     )}
     <script type="speculationrules" set:html={JSON.stringify(speculation)} />

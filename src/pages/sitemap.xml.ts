@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { getImage } from 'astro:assets';
-import { getEvents } from '../content';
+import { getClips, getEvents, getReleases } from '../content';
 import { langs, pages, pageUrl, type Lang } from '../i18n';
 
 const xml = (text: string) =>
@@ -13,28 +13,43 @@ const xml = (text: string) =>
 export const GET: APIRoute = async ({ site }) => {
   if (!site) throw new Error('Sitemap requires the configured site URL');
   const { all } = await getEvents();
+  const image = async (src: ImageMetadata, width: number, quality?: number) =>
+    new URL(
+      (
+        await getImage({
+          src,
+          width: Math.min(width, src.width),
+          format: 'webp',
+          ...(quality && { quality }),
+        })
+      ).src,
+      site,
+    ).href;
+  const [about] = await getCollection('about');
+  const members = await getCollection('members');
+  const covers = await Promise.all((await getReleases()).map((r) => image(r.cover, 700)));
+  const portraits = await Promise.all(members.map(({ data }) => image(data.photo, 480)));
+  const posters = await Promise.all(
+    (await getClips()).flatMap((clip, i) =>
+      clip.thumbnail ? [image(clip.thumbnail, i === 0 ? 1280 : 960)] : [],
+    ),
+  );
   const photos = await Promise.all(
     (await getCollection('gallery'))
       .sort((a, b) => a.id.localeCompare(b.id))
-      .map(
-        async ({ data }) =>
-          new URL(
-            (
-              await getImage({
-                src: data.image,
-                width: Math.min(1600, data.image.width),
-                format: 'webp',
-                quality: 72,
-              })
-            ).src,
-            site,
-          ).href,
-      ),
+      .map(({ data }) => image(data.image, 1600, 72)),
   );
+  const pageImages: Record<string, string[]> = {
+    '': [...photos.slice(0, 5), ...covers, ...portraits],
+    gallery: photos,
+    music: covers,
+    about: about ? [await image(about.data.photo, 1000), ...portraits] : portraits,
+    videos: posters,
+  };
   const routes = [
     ...pages.map((page) => ({
       path: (lang: Lang) => pageUrl(lang, page),
-      photos: page === 'gallery' ? photos : page === '' ? photos.slice(0, 5) : [],
+      photos: pageImages[page] ?? [],
     })),
     ...all.map((event) => ({
       path: (lang: Lang) => `${pageUrl(lang, 'shows')}${event.slug}/`,

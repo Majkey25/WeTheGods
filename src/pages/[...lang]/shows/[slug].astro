@@ -49,6 +49,7 @@ const prefix = e.type === 'release' ? s.types.release : !e.upcoming ? s.archive 
   lang={lang}
   page="shows"
   sub={e.slug}
+  breadcrumb={e.name}
   title={`${prefix ? prefix + ' · ' : ''}${e.name}${e.city ? `, ${e.city}` : ''} · ${date.short} — WeTheGods`}
   description={description}
 >

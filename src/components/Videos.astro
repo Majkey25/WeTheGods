@@ -1,6 +1,6 @@
 ---
 import { Picture } from 'astro:assets';
-import { getSettings, getVideos } from '../content';
+import { getMusicCatalog, getSettings, getVideos } from '../content';
 import SectionHead from './SectionHead.astro';
 import Icon from './Icon.astro';
 import VideoPrivacy from './VideoPrivacy.astro';
@@ -16,6 +16,11 @@ const { lang, compact = false } = Astro.props;
 const t = dict[lang];
 const videos = await getVideos();
 const featured = compact ? videos.slice(0, 3) : videos;
+const tracks = new Map(
+  (compact ? [] : await getMusicCatalog())
+    .flatMap((release) => (release.song ? [release.song] : release.songs))
+    .map((song) => [song.title, song.slug]),
+);
 const { youtube } = await getSettings();
 ---
 
@@ -108,7 +113,18 @@ const { youtube } = await getSettings();
               </span>
             </a>
             <p class="video__caption">
-              <span class="video__title fx">{v.title}</span>
+              {tracks.has(v.title) ? (
+                <a
+                  class="video__title song-link ulink"
+                  href={`${pageUrl(lang, 'music')}#${tracks.get(v.title)}`}
+                  aria-label={`${v.title} · ${t.music.songDetails}`}
+                >
+                  {v.title}
+                  <Icon name="music" />
+                </a>
+              ) : (
+                <span class="video__title fx">{v.title}</span>
+              )}
               <span class="label">{v.year}</span>
             </p>
           </li>
@@ -289,6 +305,20 @@ const { youtube } = await getSettings();
   }
   .video:target .video__title {
     color: var(--ch-a-text);
+  }
+  .song-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    min-height: 2.75rem;
+  }
+  .song-link :global(svg) {
+    width: 0.68em;
+    flex-shrink: 0;
+    transition: transform 0.65s var(--ease);
+  }
+  .song-link:is(:hover, :focus-visible) :global(svg) {
+    transform: rotate(180deg);
   }
   .video:target .yt__play::after {
     animation: cue 0.7s var(--ease);
