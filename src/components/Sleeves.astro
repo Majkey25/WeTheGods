@@ -248,7 +248,7 @@ const middle = Math.floor(records.length / 2);
   }
   .rack.dragging .sleeve {
     translate: var(--pull) 0;
-    transition: none;
+    --return-time: 0s;
     cursor: grabbing;
   }
   .sleeve {
@@ -260,7 +260,7 @@ const middle = Math.floor(records.length / 2);
     transform: translateX(calc(var(--pos) * 98%)) translateZ(var(--depth, 0px))
       rotateY(calc(var(--pos) * -32deg)) rotateZ(calc(var(--pos) * 5deg));
     transition:
-      translate 0.5s var(--ease),
+      translate var(--return-time, 0.5s) var(--ease),
       transform 0.75s cubic-bezier(0.22, 0.85, 0.19, 1);
   }
   [data-slot='1'] {
