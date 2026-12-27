@@ -1,0 +1,90 @@
+html[data-cut='sleeves'] .hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(1rem, 3svh, 2.5rem);
+  padding-block: calc(var(--header-h) + 1.5rem) 4.5rem;
+  background:
+    radial-gradient(
+      ellipse at 50% 50%,
+      color-mix(in srgb, var(--ch-a) 30%, var(--bg)),
+      transparent 68%
+    ),
+    var(--bg);
+  transition: background-color 0.45s;
+}
+html[data-cut='sleeves'] .hero:has([data-slot='0']:nth-child(2)) {
+  --ch-a: #74a8cb;
+}
+html[data-cut='sleeves'] .hero:has([data-slot='0']:nth-child(3)) {
+  --ch-a: #905bff;
+}
+html[data-cut='sleeves'] .hero:has([data-slot='0']:nth-child(4)) {
+  --ch-a: #eb2700;
+}
+html[data-cut='sleeves'] .hero:has([data-slot='0']:nth-child(5)) {
+  --ch-a: #efb349;
+}
+html[data-cut='sleeves'] .hero__inner {
+  display: contents;
+}
+html[data-cut='sleeves'] .hero__title {
+  order: -1;
+  width: min(51vw, 56svh);
+}
+html[data-cut='sleeves'] .hero__tagline {
+  position: absolute;
+  top: calc(var(--header-h) + 2.5rem);
+  left: var(--pad);
+  font-size: clamp(1.1rem, 1.8vw, 1.65rem);
+  max-width: 13ch;
+  line-height: 1.1;
+}
+html[data-cut='sleeves'] .hero__kicker {
+  position: absolute;
+  top: calc(var(--header-h) + 2.5rem);
+  right: var(--pad);
+  font-size: 0.7rem;
+}
+html[data-cut='sleeves'] .hero__cta {
+  margin-top: 0;
+}
+html[data-cut='sleeves'] .h2 {
+  font-weight: 500;
+  text-transform: uppercase;
+}
+html[data-cut='sleeves'] .section:nth-child(odd) {
+  background: var(--panel);
+}
+@media (width <= 55rem) {
+  html[data-cut='sleeves'] .hero__title {
+    width: min(84vw, 48svh);
+  }
+  html[data-cut='sleeves'] .hero__kicker {
+    order: -2;
+    font-size: 0.66rem;
+  }
+  html[data-cut='sleeves'] .hero :is(.hero__kicker, .hero__tagline) {
+    position: static;
+    max-width: 100%;
+  }
+  html[data-cut='sleeves'] .hero__tagline {
+    order: -1;
+    text-align: center;
+    font-size: 1.12rem;
+  }
+  html[data-cut='sleeves'] .hero__cta {
+    width: auto;
+    justify-content: center;
+  }
+  html[data-cut='sleeves'] .hero__meta {
+    justify-content: center;
+    font-size: 0.65rem;
+  }
+}
+@media (width <= 32rem) {
+  html[data-cut='sleeves'] .hero__cta {
+    width: calc(100% - var(--pad) * 2);
+  }
+}

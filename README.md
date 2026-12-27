@@ -20,6 +20,14 @@ Official website of **WeTheGods**, an alternative metalcore band from Uherské H
 
 ## Features
 
+This branch has three motion previews. Set `WTG_CUT` to `eclipse`, `fracture` or `sleeves` before starting Astro. Leave it unset for the original site. Each build uses the same content and routes in both languages.
+
+| Preview  | Interaction                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Eclipse  | Move the pointer across the stage. Activate the lens to switch shots.                                                   |
+| Fracture | Hold the photo and drag to open the cracks. Release to change the photo. The next button also supports Space and Enter. |
+| Sleeves  | Drag the covers or use the arrow keys. Select the centre cover to open its release.                                     |
+
 - **Signal-interference look**: a 2-second homepage intro on the WTG emblem, RGB-split distortion on hover for text and photos, a looping glitch on the footer logo, film grain and scanlines. All CSS, stepped animations, off under `prefers-reduced-motion`. Direct links to other pages open without the intro.
 - **Dark and light themes**: the light theme inverts the palette and turns the hero footage into a negative. The new theme surges out of the moon/sun switch with a view transition.
 - **Seven pages, two languages**: Home, Shows, Music, Videos, About, Gallery and Contact in English (`/`) and Czech (`/cs/`), with `hreflang` alternates. Links prerender on hover and pages change with a native cross-document view transition.

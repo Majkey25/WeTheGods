@@ -1,0 +1,219 @@
+---
+import { Picture } from 'astro:assets';
+import red from '../../assets/gallery/rfp25-fist.jpg';
+import blue from '../../assets/gallery/rfp25-guitar-haze.jpg';
+import type { Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const label = lang === 'cs' ? 'Změnit záběr' : 'Switch shot';
+---
+
+<button class="eclipse" type="button" aria-label={label} aria-pressed="false">
+  <span class="iris" aria-hidden="true">
+    {[red, blue].map((src) => (
+      <span class="exposure">
+        <Picture
+          src={src}
+          formats={['avif']}
+          fallbackFormat="webp"
+          widths={[480, 900, 1280]}
+          sizes="(width <= 48rem) 92vw, 56vw"
+          alt=""
+          loading="eager"
+        />
+      </span>
+    ))}
+  </span>
+  <svg
+    class="dial"
+    viewBox="-250 -250 500 500"
+    fill="none"
+    stroke="currentColor"
+    aria-hidden="true"
+  >
+    <circle r="219" opacity=".55" stroke-width=".6" stroke-dasharray="1 4.734" />
+    <circle r="229" opacity=".4" stroke-width=".5" stroke-dasharray="472 32 160 159 540 76" />
+    {Array.from({ length: 24 }, (_, i) => (
+      <path
+        d={i % 3 ? 'M0 -216v-6' : 'M0 -215v-18'}
+        transform={`rotate(${i * 15})`}
+        stroke-width=".85"
+      />
+    ))}
+    <path d="M-237 0h22M0 -237v22M237 0h-22M0 237v-22" stroke-width="1.5" />
+    <circle r="4" cx="-229" fill="currentColor" transform="rotate(58)" />
+  </svg>
+  <span class="switch label">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      aria-hidden="true"
+    >
+      <path d="M3 9a9.5 9.5 0 0 1 16-3l2 3m0-6v6h-6M21 15a9.5 9.5 0 0 1-16 3l-2-3m0 6v-6h6" />
+    </svg>
+    {label}
+  </span>
+</button>
+
+<script>
+  const lens = document.querySelector<HTMLButtonElement>('.eclipse');
+  const stage = lens?.closest('.hero');
+  if (lens && stage) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const reset = () => {
+      lens.style.removeProperty('--x');
+      lens.style.removeProperty('--y');
+    };
+    stage.addEventListener('pointermove', (event) => {
+      if (!(event instanceof PointerEvent) || reduced.matches || event.pointerType === 'touch')
+        return;
+      const rect = stage.getBoundingClientRect();
+      lens.style.setProperty('--x', String((event.clientX - rect.left) / rect.width - 0.5));
+      lens.style.setProperty('--y', String((event.clientY - rect.top) / rect.height - 0.5));
+    });
+    stage.addEventListener('pointerleave', reset);
+    reduced.addEventListener('change', reset);
+    lens.addEventListener('click', () => {
+      lens.setAttribute('aria-pressed', String(lens.getAttribute('aria-pressed') !== 'true'));
+    });
+  }
+</script>
+
+<style>
+  .eclipse {
+    --x: 0;
+    --y: 0;
+    position: absolute;
+    top: 50%;
+    right: max(1vw, (100% - 98rem) / 2);
+    translate: 0 -46%;
+    width: min(57vw, 89svh, 57rem);
+    aspect-ratio: 1;
+    color: var(--fg);
+    border-radius: 50%;
+    isolation: isolate;
+    touch-action: manipulation;
+  }
+  .iris,
+  .exposure,
+  .dial {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: 50%;
+  }
+  .iris {
+    inset: 9%;
+    overflow: hidden;
+    background: #080608;
+    box-shadow: 0 0 6rem #ed250d26;
+    transform: translate(calc(var(--x) * 4%), calc(var(--y) * 5%));
+    transition: transform 0.6s var(--ease);
+  }
+  .exposure {
+    background: #ff4027;
+    overflow: hidden;
+  }
+  .exposure :global(picture) {
+    height: 100%;
+  }
+  .exposure :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 35% center;
+    mix-blend-mode: multiply;
+    filter: grayscale(1) contrast(1.2) brightness(2.4);
+    transform: translate(calc(var(--x) * -7%), calc(var(--y) * -7%)) scale(1.08);
+    transition: transform 0.8s var(--ease);
+  }
+  .exposure:last-child {
+    background: #74efff;
+    clip-path: circle(0 at 0% 50%);
+    transition: clip-path 0.75s cubic-bezier(0.68, 0, 0.14, 1);
+  }
+  .eclipse[aria-pressed='true'] .exposure:last-child {
+    clip-path: circle(120% at 0% 50%);
+  }
+  .iris::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(transparent 0 3px, #1307072e 3px 4px);
+    border-radius: 50%;
+    border: 1px solid #fff3;
+  }
+  .dial {
+    transform: rotate(calc(var(--x) * 25deg + var(--turn, 0deg)));
+    transition: transform 1s var(--ease);
+  }
+  [aria-pressed='true'] .dial {
+    --turn: 135deg;
+  }
+  .switch {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    bottom: 10%;
+    right: 5%;
+    gap: 0.8rem;
+    color: var(--fg);
+    padding: 0.7rem 1rem;
+    background: var(--bg);
+    font-size: 0.68rem;
+  }
+  .switch svg {
+    width: 1.2rem;
+    transition: rotate 0.6s var(--ease);
+  }
+  .eclipse:is(:hover, :focus-visible) .switch svg {
+    rotate: 180deg;
+  }
+  @media (width <= 48rem) {
+    .eclipse {
+      position: relative;
+      width: min(96vw, 49svh, 26rem);
+      translate: none;
+      inset: auto;
+      margin-inline: auto;
+    }
+    .switch {
+      right: 0;
+      bottom: 15%;
+      font-size: 0.62rem;
+      gap: 0.6rem;
+      padding: 0.55rem 0.8rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .iris {
+      animation: aperture 1.15s var(--ease) var(--cue) backwards;
+    }
+    .dial {
+      animation: spin-up 1.35s var(--ease) var(--cue) backwards;
+    }
+  }
+  @keyframes aperture {
+    from {
+      clip-path: circle(0%);
+      scale: 0.8;
+    }
+    to {
+      clip-path: circle(51%);
+      scale: 1;
+    }
+  }
+  @keyframes spin-up {
+    from {
+      rotate: -80deg;
+      opacity: 0;
+      scale: 1.25;
+    }
+  }
+</style>

@@ -2,6 +2,10 @@
 import { Picture } from 'astro:assets';
 import Icon from './Icon.astro';
 import Logo from './Logo.astro';
+import Eclipse from './cuts/Eclipse.astro';
+import Fracture from './cuts/Fracture.astro';
+import Sleeves from './cuts/Sleeves.astro';
+import { cut } from '../cut';
 import { getMusicCatalog, getSettings } from '../content';
 import { dict, type Lang } from '../i18n';
 
@@ -10,10 +14,12 @@ interface Props {
 }
 
 const { lang } = Astro.props;
+const film = !cut || cut === 'eclipse';
 const t = dict[lang];
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const settings = await getSettings();
 const releases = await getMusicCatalog();
+const sleeves = releases.slice(0, 5);
 const pick = (en: string, cs: string) => (lang === 'cs' ? cs : en);
 // Site pages are written as /videos/ in the CMS; the base path and language are added here.
 const href = (url: string) =>
@@ -21,22 +27,28 @@ const href = (url: string) =>
 ---
 
 <section class="hero" aria-labelledby="hero-title">
-  <div class="hero__media" aria-hidden="true">
-    <Picture
-      src={settings.hero_poster}
-      formats={['avif']}
-      fallbackFormat="webp"
-      widths={[640, 960, 1280, 1920]}
-      sizes="100vw"
-      alt=""
-      loading="eager"
-      fetchpriority="high"
-      class="hero__poster"
-    />
-    <video class="hero__video" muted loop playsinline preload="none" tabindex="-1">
-      <source src={`${base}${settings.hero_video.slice(1)}`} type="video/mp4" />
-    </video>
-  </div>
+  {film && (
+    <div class="hero__media" aria-hidden="true">
+      <Picture
+        src={settings.hero_poster}
+        formats={['avif']}
+        fallbackFormat="webp"
+        widths={[640, 960, 1280, 1920]}
+        sizes="100vw"
+        alt=""
+        loading="eager"
+        fetchpriority="high"
+        class="hero__poster"
+      />
+      <video class="hero__video" muted loop playsinline preload="none" tabindex="-1">
+        <source src={`${base}${settings.hero_video.slice(1)}`} type="video/mp4" />
+      </video>
+    </div>
+  )}
+
+  {cut === 'eclipse' && <Eclipse lang={lang} />}
+  {cut === 'fracture' && <Fracture lang={lang} />}
+  {cut === 'sleeves' && <Sleeves lang={lang} releases={sleeves} />}
 
   <div class="hero__inner wrap">
     <p class="label hero__kicker">
@@ -53,6 +65,24 @@ const href = (url: string) =>
         {settings.hero_buttons.map((b, i) => {
           const external = b.url.startsWith('https://');
           const release = releases.find((r) => r.link === b.url);
+          if (cut === 'sleeves' && i === 0 && release) {
+            return sleeves.map((record, index) => (
+              <a
+                class="btn"
+                hidden={index !== 0}
+                data-listen
+                href={record.link}
+                data-music-open={record.detailId}
+                aria-haspopup="dialog"
+                aria-controls="music-details"
+                aria-label={`${pick('Listen to', 'Poslechnout')} ${record.title}`}
+                rel="noopener"
+                target="_blank"
+              >
+                {pick('Listen now', 'Poslechnout')}
+              </a>
+            ));
+          }
           return (
             <a
               class:list={['btn', { 'btn--red': i > 0, out: external && !release }]}
@@ -77,17 +107,19 @@ const href = (url: string) =>
     <span>Uherské Hradiště / CZ</span>
   </div>
 
-  <button
-    class="hero__toggle label"
-    type="button"
-    hidden
-    data-play={t.hero.play}
-    data-pause={t.hero.pause}
-    aria-label={t.hero.pause}
-  >
-    <Icon name="pause" class="hero__pause" />
-    <Icon name="play" class="hero__play" />
-  </button>
+  {film && (
+    <button
+      class="hero__toggle label"
+      type="button"
+      hidden
+      data-play={t.hero.play}
+      data-pause={t.hero.pause}
+      aria-label={t.hero.pause}
+    >
+      <Icon name="pause" class="hero__pause" />
+      <Icon name="play" class="hero__play" />
+    </button>
+  )}
 </section>
 
 <script>

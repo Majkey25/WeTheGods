@@ -1,0 +1,447 @@
+---
+/**
+ * Fracture: a full-bleed concert still that breaks along the strokes of the WTG monogram.
+ * Press opens the cracks, release throws the shards away and leaves the next still.
+ * At rest only the <img> is visible. The canvas has pixels only while shards move or are held.
+ */
+import { Picture } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import Icon from '../Icon.astro';
+import { dict, type Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = dict[lang];
+const hint = lang === 'cs' ? 'Podržením rozbijete obraz' : 'Hold to shatter the image';
+
+// Running order with the focal point of each crop. Captions come from the gallery content.
+const order = [
+  ['rfp25-stage-backdrop', '50% 42%'],
+  ['rfp25-guitar-lights', '33% 35%'],
+  ['rfp25-arms-up', '54% 55%'],
+  ['rfp25-guitar-haze', '55% 30%'],
+] as const;
+const gallery = await getCollection('gallery');
+const stills = order.flatMap(([name, focus]) =>
+  gallery
+    .filter(({ data }) => data.image.src.includes(name))
+    .map(({ data }) => ({
+      src: data.image,
+      focus,
+      caption: lang === 'cs' ? data.alt_cs : data.alt_en,
+    })),
+);
+---
+
+<div class="fracture">
+  <div class="fracture__stage" aria-hidden="true">
+    {stills.map(({ src, focus, caption }, i) => (
+      <Picture
+        src={src}
+        formats={['avif']}
+        fallbackFormat="webp"
+        widths={[640, 960, 1280, 1920]}
+        sizes="max(100vw, min(150svh, 960px))"
+        quality={60}
+        alt=""
+        class={i === 0 ? 'fracture__photo is-ready is-on is-current' : 'fracture__photo'}
+        style={`object-position: ${focus}`}
+        data-caption={caption}
+        loading={i === 0 ? 'eager' : 'lazy'}
+        fetchpriority={i === 0 ? 'high' : 'auto'}
+        decoding="sync"
+      />
+    ))}
+    <canvas class="fracture__glass" width="0" height="0"></canvas>
+  </div>
+
+  <div class="fracture__console">
+    <p class="label">
+      <span class="fracture__count">01</span> / {String(stills.length).padStart(2, '0')}
+    </p>
+    <button class="btn fracture__next" type="button">
+      {t.gallery.next}
+      <Icon name="arrow-right" />
+    </button>
+    <p class="label fracture__hint">{hint}</p>
+    <p class="fracture__caption sr-only" aria-live="polite">
+      {stills[0]?.caption}
+    </p>
+  </div>
+</div>
+
+<script>
+  type Point = [x: number, y: number];
+  /** A straight crack, measured in mark heights from the impact: x = offset + lean * y. */
+  type Crack = [offset: number, lean: number];
+  interface Shard {
+    path: Path2D;
+    x: number;
+    y: number;
+    /** Unit vector away from the impact, and the distance as a share of the stage diagonal. */
+    dx: number;
+    dy: number;
+    far: number;
+    spin: number;
+  }
+  interface Pane {
+    photo: HTMLImageElement;
+    /** The photo's cover-fit rectangle at the moment of impact. */
+    box: [x: number, y: number, width: number, height: number];
+    shards: Shard[];
+    x: number;
+    y: number;
+    /** Height of the fully open monogram. */
+    unit: number;
+    /** `release` waits for the next photo; `burst` can no longer be caught. */
+    mode: 'hold' | 'release' | 'burst' | 'heal';
+    open: number;
+    speed: number;
+    burst: number;
+    grab: Point;
+    pull: number;
+  }
+
+  // The four strokes of the W, taken from monogram.svg.
+  const strokes: Crack[] = [
+    [-0.127, 0.456],
+    [-0.132, -0.422],
+    [0.281, 0.387],
+    [0.204, -0.422],
+  ];
+
+  const shatter = (x: number, y: number, width: number, height: number, unit: number) => {
+    const near = (offset: number) => offset + (Math.random() - 0.5) * 0.5;
+    const cracks: Crack[] = [
+      ...strokes,
+      [near(-2), 0.42],
+      [near(-1.05), -0.42],
+      [near(1.1), 0.42],
+      [near(2), -0.42],
+      [0, Math.random() < 0.5 ? 7 : -7],
+    ];
+    const corners: Point[] = [
+      [0, 0],
+      [width, 0],
+      [width, height],
+      [0, height],
+    ];
+    // Every crack splits each convex cell it crosses in two.
+    const cells = cracks.reduce(
+      (cells, [offset, lean]) => {
+        const side = ([px, py]: Point) => px - x - offset * unit - lean * (py - y);
+        return cells.flatMap((cell) => {
+          const left: Point[] = [];
+          const right: Point[] = [];
+          cell.forEach((a, i) => {
+            const b = cell[(i + 1) % cell.length];
+            const from = side(a);
+            const to = side(b);
+            (from < 0 ? left : right).push(a);
+            if (from * to >= 0) return;
+            const k = from / (from - to);
+            const crossing: Point = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+            left.push(crossing);
+            right.push(crossing);
+          });
+          return [left, right].filter((half) => half.length > 2);
+        });
+      },
+      [corners],
+    );
+    return cells
+      .map((cell): Shard => {
+        const path = new Path2D();
+        cell.forEach((point) => path.lineTo(...point));
+        path.closePath();
+        const cx = cell.reduce((sum, point) => sum + point[0], 0) / cell.length;
+        const cy = cell.reduce((sum, point) => sum + point[1], 0) / cell.length;
+        const distance = Math.hypot(cx - x, cy - y) || 1;
+        return {
+          path,
+          x: cx,
+          y: cy,
+          dx: (cx - x) / distance,
+          dy: (cy - y) / distance,
+          far: distance / Math.hypot(width, height),
+          spin: Math.random() * 2 - 1,
+        };
+      })
+      .sort((a, b) => b.far - a.far);
+  };
+
+  const root = document.querySelector<HTMLElement>('.fracture');
+  const hero = root?.closest('.hero');
+  const canvas = root?.querySelector('canvas');
+  const ctx = canvas?.getContext('2d');
+  const count = root?.querySelector('.fracture__count');
+  const caption = root?.querySelector('.fracture__caption');
+  const sprite = document.querySelector<SVGSymbolElement>('#wtg-mono');
+
+  if (
+    root &&
+    hero &&
+    canvas &&
+    ctx &&
+    count &&
+    caption &&
+    sprite &&
+    root.querySelector('.fracture__photo')
+  ) {
+    const photos = [...root.querySelectorAll<HTMLImageElement>('.fracture__photo')];
+    const mark = new Path2D(sprite.querySelector('path')?.getAttribute('d') ?? '');
+    const markBox = sprite.viewBox.baseVal;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    const palette = getComputedStyle(document.documentElement);
+    let panes: Pane[] = []; // newest first, so older shards fly in front
+    let current = 0;
+    let frame = 0;
+    let last = 0;
+
+    const next = () => (current + 1) % photos.length;
+    const held = () => (panes[0]?.mode === 'hold' ? panes[0] : undefined);
+    const loaded = (photo: HTMLImageElement) => photo.complete && photo.naturalWidth > 0;
+    const load = async (photo: HTMLImageElement) => {
+      photo.classList.add('is-ready');
+      photo.loading = 'eager';
+      await photo.decode().catch(() => {});
+    };
+    const prime = () => {
+      if (!connection?.saveData) void load(photos[next()]);
+    };
+    const show = (index: number) =>
+      photos.forEach((photo, i) => photo.classList.toggle('is-on', i === index));
+
+    const draw = () => {
+      const { width, height } = root.getBoundingClientRect();
+      const scale = canvas.width / width;
+      const reach = Math.hypot(width, height);
+      const inks = [palette.getPropertyValue('--ch-a'), palette.getPropertyValue('--ch-b')];
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      panes.forEach((pane, i) => {
+        const { open, burst } = pane;
+        const shown = Math.min(1, open);
+        const rim = 7 * shown;
+        for (const shard of pane.shards) {
+          const travel =
+            open * pane.unit * 0.13 * (1 - 0.6 * shard.far) +
+            reach * (0.45 * burst + 0.75 * burst ** 2);
+          const depth = 1 + burst * (0.2 + Math.abs(shard.spin) * 0.5);
+          ctx.save();
+          ctx.translate(
+            shard.x + shard.dx * travel,
+            shard.y + shard.dy * travel + height * 0.2 * burst ** 2,
+          );
+          ctx.rotate(shard.spin * (0.04 * open + 1.3 * burst));
+          ctx.scale(depth, depth);
+          ctx.translate(-shard.x - rim, -shard.y);
+          ctx.fillStyle = inks[0];
+          ctx.fill(shard.path);
+          ctx.translate(2 * rim, 0);
+          ctx.fillStyle = inks[1];
+          ctx.fill(shard.path);
+          ctx.translate(-rim, 0);
+          ctx.clip(shard.path);
+          ctx.drawImage(pane.photo, ...pane.box);
+          // Tilted glass catches or loses the light.
+          ctx.globalAlpha = Math.abs(shard.spin) * (0.1 * shown + 0.25 * burst);
+          ctx.fillStyle = shard.spin > 0 ? '#fff' : '#000';
+          ctx.fill(shard.path);
+          ctx.restore();
+        }
+        // The monogram punches through the newest pane only; it would erase the ones below.
+        if (i > 0) return;
+        const zoom = ((pane.unit * (0.4 + 0.6 * open)) / markBox.height) * (1 + 9 * burst);
+        const visible = Math.min(1, open * 5);
+        ctx.save();
+        ctx.translate(pane.x, pane.y);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-markBox.x - markBox.width / 2, -markBox.y - markBox.height / 2);
+        ctx.globalAlpha = visible * (1 - burst);
+        ctx.translate(-rim / zoom, 0);
+        ctx.fillStyle = inks[0];
+        ctx.fill(mark);
+        ctx.translate((2 * rim) / zoom, 0);
+        ctx.fillStyle = inks[1];
+        ctx.fill(mark);
+        ctx.translate(-rim / zoom, 0);
+        ctx.globalAlpha = visible;
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fill(mark);
+        ctx.restore();
+      });
+    };
+
+    /** Drop all shards at once: the end of a run, a resize or a reduced-motion change. */
+    const settle = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      panes = [];
+      canvas.width = 0; // also releases the bitmap
+      hero.classList.remove('is-fractured');
+      show(current);
+    };
+
+    const step = (now: number) => {
+      const dt = Math.min(Math.max(now - last, 0) / 1000, 1 / 30);
+      last = now;
+      let moving = false;
+      panes = panes.filter((pane) => {
+        const healing = pane.mode === 'heal';
+        const [goal, stiffness, damping] = healing ? [0, 260, 26] : [1 + pane.pull, 70, 13];
+        pane.speed += ((goal - pane.open) * stiffness - pane.speed * damping) * dt;
+        pane.open += pane.speed * dt;
+        if (pane.mode === 'burst') pane.burst += dt / 0.9;
+        if (healing && pane.open < 0.004) {
+          show(current);
+          return false;
+        }
+        moving ||=
+          healing ||
+          pane.mode === 'burst' ||
+          Math.abs(goal - pane.open) + Math.abs(pane.speed) > 0.005;
+        return pane.burst < 1;
+      });
+      if (!panes.length) return settle();
+      draw();
+      frame = moving ? requestAnimationFrame(step) : 0;
+    };
+    const wake = () => {
+      if (frame) return;
+      last = performance.now();
+      frame = requestAnimationFrame(step);
+    };
+
+    /** Crack the current photo, or catch the pane that is still closing. */
+    const press = (point: Partial<Pick<PointerEvent, 'clientX' | 'clientY'>> = {}) => {
+      const photo = photos[current];
+      if (reduced.matches || !loaded(photo)) return;
+      const { left, top, width, height } = root.getBoundingClientRect();
+      const { clientX = left + width / 2, clientY = top + height * 0.42 } = point;
+      const resting = panes[0];
+      if (resting && resting.mode !== 'burst') {
+        Object.assign(resting, { mode: 'hold', grab: [clientX, clientY], pull: 0 });
+      } else {
+        if (!panes.length) {
+          // About 4 megapixels keep the shards sharp enough while they move.
+          const scale = Math.min(devicePixelRatio, Math.sqrt(4e6 / (width * height)));
+          canvas.width = Math.round(width * scale);
+          canvas.height = Math.round(height * scale);
+        }
+        const fit = photo.getBoundingClientRect();
+        const [fx, fy] = getComputedStyle(photo).objectPosition.split(' ').map(parseFloat);
+        const cover = Math.max(fit.width / photo.naturalWidth, fit.height / photo.naturalHeight);
+        const [w, h] = [photo.naturalWidth * cover, photo.naturalHeight * cover];
+        const [x, y] = [clientX - left, clientY - top];
+        const unit = Math.min(width * 0.62, height * 0.42);
+        const pane: Pane = {
+          photo,
+          box: [
+            fit.left - left + ((fit.width - w) * fx) / 100,
+            fit.top - top + ((fit.height - h) * fy) / 100,
+            w,
+            h,
+          ],
+          shards: shatter(x, y, width, height, unit),
+          x,
+          y,
+          unit,
+          mode: 'hold',
+          open: 0,
+          speed: 3,
+          burst: 0,
+          grab: [clientX, clientY],
+          pull: 0,
+        };
+        panes = [pane, ...panes.slice(0, 3)];
+        void load(photos[next()]);
+        draw(); // cover the swap in the same frame
+        show(next());
+      }
+      hero.classList.add('is-fractured');
+      wake();
+    };
+
+    const heal = () => {
+      const pane = panes[0];
+      if (!pane || pane.mode === 'burst') return;
+      pane.mode = 'heal';
+      hero.classList.remove('is-fractured');
+      wake();
+    };
+
+    /** Go to the next photo. Without a pane (reduced motion) the swap is instant. */
+    const cut = async (pane?: Pane) => {
+      const index = next();
+      const photo = photos[index];
+      if (pane) pane.mode = 'release';
+      if (!loaded(photo)) await load(photo);
+      if (pane && (pane.mode !== 'release' || panes[0] !== pane)) return;
+      if (!loaded(photo)) return heal();
+      if (pane) {
+        pane.mode = 'burst';
+        hero.classList.remove('is-fractured');
+        wake();
+      }
+      current = index;
+      photos.forEach((other) => other.classList.toggle('is-current', other === photo));
+      count.textContent = String(index + 1).padStart(2, '0');
+      caption.textContent = photo.dataset.caption ?? '';
+      show(index);
+      prime();
+    };
+    const release = () => {
+      const pane = held();
+      if (pane) void cut(pane);
+    };
+
+    root.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      root.setPointerCapture(event.pointerId);
+      press(event);
+    });
+    // Dragging pulls the cracks further apart.
+    root.addEventListener('pointermove', (event) => {
+      const pane = held();
+      if (!pane || !root.hasPointerCapture(event.pointerId)) return;
+      const [x, y] = pane.grab;
+      pane.pull = Math.min(1, Math.hypot(event.clientX - x, event.clientY - y) / (2 * pane.unit));
+      wake();
+    });
+    root.addEventListener('pointerup', release);
+    root.addEventListener('pointercancel', heal); // the browser took over, e.g. to scroll
+    root.addEventListener('contextmenu', (event) => held() && event.preventDefault());
+
+    // The button works the same way: hold Space or Enter, release to cut, Escape to cancel.
+    const isTrigger = (event: KeyboardEvent) =>
+      !reduced.matches && (event.key === ' ' || event.key === 'Enter');
+    root.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') heal();
+      if (!isTrigger(event)) return;
+      event.preventDefault();
+      if (!event.repeat) press();
+    });
+    addEventListener('keyup', (event) => {
+      if (!isTrigger(event) || !held()) return;
+      event.preventDefault();
+      release();
+    });
+    // Assistive technology sends a bare click. With reduced motion, every click swaps the photo.
+    root.addEventListener('click', (event) => {
+      if (event.detail > 0 && !reduced.matches) return;
+      press();
+      void cut(held());
+    });
+
+    addEventListener('blur', heal);
+    addEventListener('resize', settle);
+    reduced.addEventListener('change', settle);
+    if (document.readyState === 'complete') prime();
+    else addEventListener('load', prime, { once: true });
+  }
+</script>

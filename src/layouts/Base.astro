@@ -3,6 +3,11 @@ import { Font, Picture, getImage } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import footerPhoto from '../assets/footer-rfp.jpg';
 import '../styles/global.css';
+import { cut } from '../cut';
+import stage from '../styles/stage.css?inline';
+import fracture from '../styles/fracture.css?inline';
+import eclipse from '../styles/eclipse.css?inline';
+import sleeves from '../styles/sleeves.css?inline';
 import Icon from '../components/Icon.astro';
 import Logo from '../components/Logo.astro';
 import { dict, langs, pages, pageUrl, type Lang, type Page } from '../i18n';
@@ -96,7 +101,7 @@ const ld = about && {
 ---
 
 <!doctype html>
-<html lang={lang} data-theme="dark">
+<html lang={lang} data-theme="dark" data-cut={cut}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -171,6 +176,7 @@ const ld = about && {
       <script type="application/ld+json" set:html={JSON.stringify(ld).replace(/</g, '\\u003c')} />
     )}
     <script type="speculationrules" set:html={JSON.stringify(speculation)} />
+    {cut && <style is:inline set:html={stage + { eclipse, fracture, sleeves }[cut]} />}
   </head>
   <body>
     <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -214,7 +220,7 @@ const ld = about && {
     <header class="header">
       <div class="header__bar wrap">
         <a class="header__logo" href={pageUrl(lang)} aria-label="WeTheGods">
-          <Logo name="word" />
+          <Logo name={cut && page === '' ? 'mono' : 'word'} />
         </a>
         <nav id="nav" class="nav" popover aria-label={t.nav.menu}>
           <button
@@ -396,8 +402,12 @@ const ld = about && {
           intro.addEventListener('animationend', (e) => e.target === intro && done(), {
             signal: events.signal,
           });
-          intro.addEventListener('pointerdown', done, { signal: events.signal });
-          addEventListener('keydown', done, { once: true, signal: events.signal });
+          const skip = () => {
+            if (root.dataset.cut) root.classList.add('no-intro');
+            done();
+          };
+          intro.addEventListener('pointerdown', skip, { signal: events.signal });
+          addEventListener('keydown', skip, { once: true, signal: events.signal });
           reduced.addEventListener('change', (event) => event.matches && done(), {
             signal: events.signal,
           });

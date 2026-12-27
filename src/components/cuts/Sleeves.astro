@@ -1,0 +1,328 @@
+---
+import { Picture } from 'astro:assets';
+import Icon from '../Icon.astro';
+import type { getMusicCatalog } from '../../content';
+import { dict, type Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+  releases: Awaited<ReturnType<typeof getMusicCatalog>>;
+}
+
+const { lang, releases } = Astro.props;
+const t = dict[lang];
+const cs = lang === 'cs';
+const records = releases;
+const middle = Math.floor(records.length / 2);
+---
+
+{records[0] && (
+  <div class="deck" role="group" aria-label={t.music.heading}>
+    <div class="rack">
+      {records.map((record, i) => (
+        <div
+          class="sleeve"
+          data-slot={i < records.length - middle ? i : i - records.length}
+          data-title={record.title}
+        >
+          <a
+            href={record.link}
+            data-music-open={record.detailId}
+            aria-haspopup="dialog"
+            aria-controls="music-details"
+            rel="noopener"
+            target="_blank"
+            aria-label={`${t.music.details}: ${record.title}`}
+            tabindex={i ? -1 : 0}
+          >
+            <Picture
+              src={record.cover}
+              formats={['avif']}
+              fallbackFormat="webp"
+              widths={[300, 500, 700]}
+              sizes="(width <= 48rem) 56vw, 32vw"
+              loading="eager"
+              fetchpriority={i === 0 ? 'high' : 'low'}
+              alt=""
+            />
+          </a>
+        </div>
+      ))}
+    </div>
+    <div class="selector">
+      {records.length > 1 && (
+        <button type="button" data-prev aria-label={cs ? 'Předchozí nahrávka' : 'Previous release'}>
+          <Icon name="arrow-left" />
+        </button>
+      )}
+      <span class="selection" aria-live="polite" aria-atomic="true">
+        <b>{records[0].title}</b>
+        <span class="label">01 / {String(records.length).padStart(2, '0')}</span>
+      </span>
+      {records.length > 1 && (
+        <button type="button" data-next aria-label={cs ? 'Další nahrávka' : 'Next release'}>
+          <Icon name="arrow-right" />
+        </button>
+      )}
+    </div>
+  </div>
+)}
+
+<script>
+  const deck = document.querySelector<HTMLElement>('.deck');
+  if (deck) {
+    const rack = deck.querySelector<HTMLElement>('.rack')!;
+    const items = [...rack.querySelectorAll<HTMLElement>('.sleeve')];
+    const label = deck.querySelector<HTMLElement>('.selection b')!;
+    const counter = deck.querySelector<HTMLElement>('.selection .label')!;
+    const count = items.length;
+    const links = document.querySelectorAll<HTMLAnchorElement>('.hero [data-listen]');
+    const middle = Math.floor(count / 2);
+    let current = 0;
+    function select(index: number) {
+      current = (index + count) % count;
+      items.forEach((item, i) => {
+        item.dataset.slot = String(((i - current + middle + count) % count) - middle);
+        item.querySelector('a')!.tabIndex = i === current ? 0 : -1;
+        const link = links[i];
+        if (link) link.hidden = i !== current;
+      });
+      label.textContent = items[current]!.dataset.title ?? '';
+      counter.textContent = [current + 1, count].map((n) => String(n).padStart(2, '0')).join(' / ');
+      if (rack.contains(document.activeElement))
+        items[current]?.querySelector('a')?.focus({ preventScroll: true });
+    }
+    deck.querySelector('[data-prev]')?.addEventListener('click', () => select(current - 1));
+    deck.querySelector('[data-next]')?.addEventListener('click', () => select(current + 1));
+    deck.addEventListener('keydown', (event) => {
+      if (event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        select(current + (event.key === 'ArrowRight' ? 1 : -1));
+      }
+    });
+    let drag: { id: number; x: number; y: number } | undefined;
+    let swiped = false;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const reset = () => {
+      drag = undefined;
+      rack.style.removeProperty('--pull');
+      rack.classList.remove('dragging');
+    };
+    reduced.addEventListener('change', reset);
+    window.addEventListener('blur', reset);
+    rack.addEventListener('dragstart', (e) => e.preventDefault());
+    rack.addEventListener('pointerdown', (e) => {
+      swiped = false;
+      drag =
+        e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
+    });
+    rack.addEventListener('pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId || reduced.matches) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) <= 5 && !rack.classList.contains('dragging')) return;
+      rack.classList.add('dragging');
+      rack.style.setProperty('--pull', `${Math.max(-90, Math.min(90, dx * 0.6))}px`);
+    });
+    rack.addEventListener('pointercancel', reset);
+    window.addEventListener('pointerup', (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y;
+      reset();
+      if (Math.abs(dx) > Math.max(32, Math.abs(dy))) {
+        swiped = true;
+        select(current + (dx < 0 ? 1 : -1));
+      }
+    });
+    // Clicking a side cover brings it forward. Keep modified links and the active album's dialog native.
+    rack.addEventListener(
+      'click',
+      (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        const item = e.target instanceof Element && e.target.closest<HTMLElement>('.sleeve');
+        if ((swiped && e.detail) || (item && item.dataset.slot !== '0')) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (item && !swiped) select(items.indexOf(item));
+        }
+        swiped = false;
+      },
+      true,
+    );
+  }
+</script>
+
+<style>
+  .deck {
+    --size: clamp(15rem, min(31vw, 42svh), 32rem);
+    width: 100%;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    justify-items: center;
+    gap: clamp(1rem, 3svh, 2.2rem);
+  }
+  .rack {
+    position: relative;
+    width: 100%;
+    height: var(--size);
+    display: grid;
+    place-items: center;
+    perspective: calc(var(--size) * 4);
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+  }
+  .rack.dragging .sleeve {
+    translate: var(--pull) 0;
+    transition: none;
+  }
+  .sleeve {
+    --pos: 0;
+    position: absolute;
+    width: var(--size);
+    aspect-ratio: 1;
+    z-index: 3;
+    transform: translateX(calc(var(--pos) * 98%)) translateZ(var(--depth, 0px))
+      rotateY(calc(var(--pos) * -32deg)) rotateZ(calc(var(--pos) * 5deg));
+    transition:
+      translate 0.5s var(--ease),
+      transform 0.75s cubic-bezier(0.22, 0.85, 0.19, 1),
+      filter 0.65s var(--ease);
+  }
+  [data-slot='1'] {
+    --pos: 1;
+  }
+  [data-slot='-1'] {
+    --pos: -1;
+  }
+  [data-slot='2'] {
+    --pos: 1.9;
+  }
+  [data-slot='-2'] {
+    --pos: -1.9;
+  }
+  .sleeve:not([data-slot='0']) {
+    --depth: calc(var(--size) * -0.88);
+    z-index: 2;
+    filter: brightness(0.65) saturate(0.8);
+  }
+  .sleeve:is([data-slot='2'], [data-slot='-2']) {
+    --depth: calc(var(--size) * -1.6);
+    z-index: 1;
+    filter: brightness(0.5);
+  }
+  .sleeve a {
+    display: block;
+    position: relative;
+    background: var(--panel);
+    box-shadow:
+      0 0.25rem 0.25rem #0005,
+      0 1.5rem 2rem -1rem #0009;
+    transition: transform 0.55s var(--ease);
+  }
+  .sleeve a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, #0006, #fff5 0.45%, #fff1 0.9%, #0004 1.3%, transparent 2%),
+      linear-gradient(118deg, transparent 35%, #fff3 50%, transparent 65%) 100% 0 / 300% 100%;
+    box-shadow: inset 0 0 0 1px #fff3;
+    transition: background-position 0.8s var(--ease);
+  }
+  .sleeve :global(img) {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  .sleeve picture {
+    display: block;
+  }
+  .selector {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+  }
+  .selection {
+    display: grid;
+    justify-items: center;
+    gap: 0.45rem;
+    min-width: 12rem;
+    text-align: center;
+  }
+  .selection b {
+    font: 600 clamp(1.3rem, 2.25vw, 2.5rem)/1 var(--font-display);
+  }
+  .selection .label {
+    font-size: 0.68rem;
+  }
+  .selector button {
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--fg) 45%, transparent);
+    transition:
+      background 0.3s,
+      color 0.3s;
+  }
+  .selector button :global(svg) {
+    width: 1.4rem;
+  }
+  .selector button:is(:hover, :focus-visible) {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  @media (hover: hover) {
+    .sleeve:hover {
+      filter: none;
+    }
+    .sleeve a:hover::after {
+      background-position:
+        0 0,
+        0 0;
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .sleeve a:hover {
+      transform: translateY(-3%) rotate(-2deg);
+    }
+  }
+  @media (width <= 48rem) {
+    .deck {
+      --size: min(58vw, 36svh);
+    }
+    .selector {
+      gap: 0.6rem;
+    }
+    .selector button {
+      width: 2.8rem;
+      height: 2.8rem;
+    }
+    .selection {
+      min-width: 47vw;
+      max-width: 55vw;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .rack {
+      animation: drop 0.85s var(--ease) calc(var(--cue) + 0.1s) backwards;
+    }
+    .sleeve {
+      animation: spread 1s cubic-bezier(0.22, 0.85, 0.19, 1) calc(var(--cue) + 0.22s) backwards;
+    }
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      translate: 0 15%;
+    }
+  }
+  @keyframes spread {
+    from {
+      transform: translateZ(-8rem) rotateY(35deg) rotateZ(-8deg);
+    }
+  }
+</style>
