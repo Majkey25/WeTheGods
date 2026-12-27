@@ -1,3 +1,4 @@
+import { nextDay } from './calendar';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { dict, type Lang } from './i18n';
 
@@ -139,13 +140,6 @@ export const cityLabel = (locale: string, e: Event) => {
 };
 
 const eventStatus = { cancelled: 'EventCancelled', postponed: 'EventPostponed' } as const;
-
-/** The calendar day after an ISO date: nextDay('2026-12-31') -> '2027-01-01'. */
-export const nextDay = (date: string) => {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-};
 
 /** Reuse the visible localized event facts for the snippet and schema. */
 export const eventDescription = (e: Event, lang: Lang) => {
