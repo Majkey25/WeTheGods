@@ -385,36 +385,6 @@ const ld = about && {
         void transition.finished.then(finish, finish);
       });
 
-      // Reuse the same artwork for manual replays, with no running animation between plays.
-      const intro = document.querySelector('.intro');
-      if (intro) {
-        const play = () => {
-          const events = new AbortController();
-          const fallback = setTimeout(() => done(), 2300);
-          const done = () => {
-            clearTimeout(fallback);
-            intro.remove();
-            events.abort();
-          };
-          intro.addEventListener('animationend', (e) => e.target === intro && done(), {
-            signal: events.signal,
-          });
-          intro.addEventListener('pointerdown', done, { signal: events.signal });
-          addEventListener('keydown', done, { once: true, signal: events.signal });
-          reduced.addEventListener('change', (event) => event.matches && done(), {
-            signal: events.signal,
-          });
-        };
-        if (reduced.matches || root.classList.contains('no-intro')) intro.remove();
-        else play();
-        document.querySelector('.hero__replay')?.addEventListener('click', () => {
-          if (reduced.matches || intro.isConnected) return;
-          root.classList.remove('no-intro');
-          document.body.prepend(intro);
-          play();
-        });
-      }
-
       // Reveal sections and fire the heading glitch once they scroll into view.
       const io = new IntersectionObserver(
         (entries) => {

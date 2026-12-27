@@ -373,6 +373,8 @@ const sizes = (i: number) =>
     }
     .film li {
       position: absolute;
+      /* Keep overlaid icons behind every panel that covers their photo. */
+      isolation: isolate;
       inset-block: 0;
       left: calc(100% * var(--index) / (var(--count) + 2));
       width: calc(300% / (var(--count) + 2));

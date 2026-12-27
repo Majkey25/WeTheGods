@@ -31,6 +31,51 @@ const shards = [
   ))}
 </div>
 
+<script>
+  const intro = document.querySelector('.intro');
+  const replay = document.querySelector('.hero__replay');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const root = document.documentElement;
+  if (intro) {
+    const play = () => {
+      const events = new AbortController();
+      const options = { signal: events.signal };
+      const fallback = setTimeout(() => done(), 2300);
+      const done = () => {
+        clearTimeout(fallback);
+        intro.remove();
+        events.abort();
+      };
+      intro.addEventListener('animationend', (e) => e.target === intro && done(), options);
+      intro.addEventListener('pointerdown', done, options);
+      window.addEventListener(
+        'keydown',
+        (event) => {
+          // The replay button keeps focus. A skip must not activate it again.
+          if (event.target === replay && (event.key === 'Enter' || event.key === ' '))
+            event.preventDefault();
+          done();
+        },
+        options,
+      );
+      reduced.addEventListener('change', (event) => event.matches && done(), options);
+    };
+    if (reduced.matches || root.classList.contains('no-intro')) intro.remove();
+    else play();
+    replay?.addEventListener('click', () => {
+      if (reduced.matches || intro.isConnected) return;
+      try {
+        sessionStorage.setItem('wtg-intro', String(Date.now()));
+      } catch {
+        // Replay works even when the browser blocks storage.
+      }
+      root.classList.remove('no-intro');
+      document.body.prepend(intro);
+      play();
+    });
+  }
+</script>
+
 <style>
   .intro__glass {
     position: absolute;

@@ -12,6 +12,54 @@ const { outputText } = transpileModule(script, {
   compilerOptions: { target: ScriptTarget.ES2022 },
 });
 
+test('skipping the intro from Replay cannot reactivate it and Tab stays native', async () => {
+  const src = await readFile(new URL('../src/components/Intro.astro', import.meta.url), 'utf8');
+  const code = transform(src).scripts.find((s) => s.type === 'inline')?.code;
+  assert(code);
+  const replay = new EventTarget();
+  const intro = Object.assign(new EventTarget(), {
+    isConnected: true,
+    remove() {
+      this.isConnected = false;
+    },
+  });
+  const document = {
+    documentElement: { classList: { contains: () => true, remove() {} } },
+    querySelector: (s: string) => (s === '.intro' ? intro : replay),
+    body: {
+      prepend() {
+        intro.isConnected = true;
+      },
+    },
+  };
+  const sessionStorage = {
+    setItem: () => {
+      throw new Error('Storage disabled');
+    },
+  };
+  // Dispatch the bubbled keydown on the focused button.
+  runInNewContext(
+    transpileModule(code, { compilerOptions: { target: ScriptTarget.ES2022 } }).outputText,
+    {
+      window: replay,
+      document,
+      sessionStorage,
+      AbortController,
+      setTimeout,
+      clearTimeout,
+      matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+    },
+  );
+  for (const key of ['Enter', ' ', 'Tab']) {
+    replay.dispatchEvent(new Event('click'));
+    assert(intro.isConnected);
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key });
+    replay.dispatchEvent(event);
+    assert(!intro.isConnected);
+    assert.equal(event.defaultPrevented, key !== 'Tab');
+  }
+});
+
 function setup({ reducedMotion = false, saveData = false } = {}) {
   const attributes = new Map([['aria-label', 'Pause']]);
   const button = Object.assign(new EventTarget(), {
