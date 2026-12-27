@@ -8,11 +8,13 @@ The English site lives at the configured base URL; Czech lives under `cs/`. Titl
 
 The home, about and music pages share one `MusicGroup` identity. Albums and tracks describe the releases visible on that page, with cover images and official listening links. Only individual pages for upcoming physical events publish event data. A ticket link alone does not establish availability. The daily build moves past dates into the archive, keeps their URLs in the sitemap and removes event markup.
 
+Each indexable page identifies its language, canonical URL, website and band. Breadcrumbs follow the current language through the shows archive to individual dates. The About page supplies member roles. Track URLs open the localized song details. A matching song and clip title connects the two pages in both directions. The video list uses the poster links in display order. A release year alone cannot establish the date that a video appeared on YouTube.
+
 Gallery photos have bilingual descriptions. The about-page photograph reuses its description from the gallery when the same image is selected. Background images and thumbnails whose link already names the video or release intentionally have empty alternative text. Avoid repeating captions or adding keywords to decorative images.
 
 ## Discovery
 
-`sitemap.xml` is generated from the same page and CMS event lists as the site. It includes both languages, reciprocal language alternates and optimized images on the gallery and home pages. It excludes 404, calendar downloads and asset URLs as page entries. No fabricated modification dates are emitted.
+`sitemap.xml` is generated from the same page and CMS event lists as the site. It includes both languages, reciprocal language alternates and optimized concert photos, member portraits, cover art and local video posters on their respective pages. It excludes 404, calendar downloads and asset URLs as page entries. No fabricated modification dates are emitted.
 
 `robots.txt` and the sitemap follow the configured origin and base path. **On a GitHub Pages project URL, only the host-root `/robots.txt` is authoritative.** `/WeTheGods/robots.txt` cannot control crawling of `majkey25.github.io`. A missing host-root robots file does not block crawling. The project sitemap remains available at `/WeTheGods/sitemap.xml`; an owner with Search Console or Bing Webmaster Tools access can submit that exact URL. No account submission is performed by the website.
 

@@ -1,6 +1,6 @@
 ---
 import ReleaseCover from './ReleaseCover.astro';
-import type { getMusicCatalog } from '../content';
+import { getClips, type getMusicCatalog } from '../content';
 import { dict, pageUrl, type Lang } from '../i18n';
 import Icon from './Icon.astro';
 import TrackList from './TrackList.astro';
@@ -12,6 +12,7 @@ interface Props {
 
 const { lang, releases } = Astro.props;
 const t = dict[lang];
+const clips = await getClips();
 const songs = [
   ...new Map(
     releases.flatMap((r) => (r.song ? [r.song] : r.songs)).map((song) => [song.slug, song]),
@@ -31,18 +32,23 @@ const panels = [
       song: undefined,
       album: undefined,
       title: r.title,
+      guest: undefined,
+      video: undefined,
       description: r[`description_${lang}`],
     })),
   ...songs.map((song) => {
     const album = releases.find((r) => r.songs.some((track) => track.slug === song.slug));
     const release = releases.find((r) => r.song?.slug === song.slug) ?? album;
     if (!release) throw new Error(`No release for ${song.title}`);
+    const guest = song.title.match(/^(.+) \((feat\. .+)\)$/i);
     return {
       id: song.slug,
       release,
       song,
       album,
-      title: song.title,
+      title: guest?.[1] ?? song.title,
+      guest: guest?.[2],
+      video: clips.find((clip) => clip.title === song.title),
       description: song[`description_${lang}`],
     };
   }),
@@ -62,7 +68,7 @@ const panels = [
       <Icon name="close" />
     </button>
   </div>
-  {panels.map(({ id, release, song, album, title, description }) => (
+  {panels.map(({ id, release, song, album, title, description, guest, video }) => (
     <article data-music-panel={id} hidden>
       <div class="music-detail__layout">
         <div class="music-detail__artwork">
@@ -103,6 +109,15 @@ const panels = [
             <h2 id={`music-title-${id}`} class="music-detail__title" tabindex="-1">
               {title}
             </h2>
+            {guest && <p class="music-detail__album label">{guest}</p>}
+            {video && (
+              <a
+                class="related label ulink"
+                href={`${pageUrl(lang, 'videos')}#clip-${video.youtube}`}
+              >
+                <Icon name="videos" /> {lang === 'cs' ? 'Videoklip' : 'Music video'}
+              </a>
+            )}
             {album && (
               <p class="music-detail__album label">
                 {t.music.onRelease}{' '}
@@ -397,6 +412,16 @@ const panels = [
 
   .music-detail__album {
     margin-top: 1rem;
+  }
+  .related {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.75rem;
+    color: var(--fg);
+  }
+  .related :global(svg) {
+    width: 1.15rem;
   }
 
   .music-detail__title:focus {

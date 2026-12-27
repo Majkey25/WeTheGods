@@ -16,10 +16,14 @@ export const getSettings = async () => {
 export const getReleases = async () =>
   (await getCollection('releases')).map((e) => e.data).sort((a, b) => b.date.localeCompare(a.date));
 
-/** Videos in file order. Without an uploaded thumbnail, YouTube's own one is used. */
+/** Keep metadata and internal links independent of thumbnail availability. */
+export const getClips = async () =>
+  (await getCollection('videos')).sort(byFileOrder).map(({ data }) => data);
+
+/** Without an uploaded thumbnail, YouTube's own one is used. */
 export const getVideos = async () =>
   Promise.all(
-    (await getCollection('videos')).sort(byFileOrder).map(async ({ data }) => {
+    (await getClips()).map(async (data) => {
       if (data.thumbnail) return { ...data, thumb: data.thumbnail };
       // Not every video has a max-resolution thumbnail; fall back to the one that always exists.
       const max = `https://i.ytimg.com/vi/${data.youtube}/maxresdefault.jpg`;
@@ -66,6 +70,7 @@ export const getMusicCatalog = async () => {
     const musixmatch = { name: 'Musixmatch', url: 'https://www.musixmatch.com/artist/WETHEGODS' };
     return {
       ...release,
+      releaseLinks: platforms.filter((p) => p.url !== musixmatch.url).map((p) => p.url),
       platforms: platforms.some((platform) => platform.url === musixmatch.url)
         ? platforms
         : [...platforms, musixmatch],

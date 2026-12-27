@@ -64,11 +64,18 @@ for (const file of htmlFiles) {
       html.includes(`data-music-url="${musicPath}"`),
       `${file}: share links must use the localized music page and deploy base`,
     );
-    if (file.endsWith('music/index.html'))
+    if (file.endsWith('music/index.html')) {
+      const visible = html.slice(0, html.indexOf('<dialog'));
       assert(
-        !html.slice(0, html.indexOf('<dialog')).includes('class="tracks__description"'),
+        !visible.includes('class="tracks__description"'),
         `${file}: track descriptions belong in the popup`,
       );
+      for (const [, slug] of visible.matchAll(/data-music-open="([^"]+)"/g)) {
+        const anchor = ` id="${slug}"`;
+        assert(visible.includes(anchor), `${file}: missing visible target for #${slug}`);
+        assert.equal(html.split(anchor).length, 2, `${file}: duplicate target for #${slug}`);
+      }
+    }
     const panelIds = [...html.matchAll(/data-music-panel="([^"]+)"/g)].map((m) => m[1]);
     const panels = new Set(panelIds);
     assert.equal(panels.size, panelIds.length, `${file}: duplicate music panel ID`);
@@ -170,6 +177,7 @@ for (const file of htmlFiles) {
       robots?.includes('noindex') && canonical.length === 0,
       '404 must be noindex without a canonical',
     );
+    assert(!html.includes('type="application/ld+json"'), '404 must not describe a canonical page');
     continue;
   }
   const path = file.replace(/index\.html$/, '');
@@ -215,51 +223,87 @@ for (const file of htmlFiles) {
       `${file}: incorrect ${l} alternate`,
     );
   }
-  for (const [, json] of html.matchAll(
-    /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
-  )) {
-    for (const ld of [JSON.parse(json)].flat()) {
-      if (ld['@type'] === 'MusicGroup') {
+  const entities = [
+    ...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
+  ].flatMap(([, json]) => JSON.parse(json));
+  const page = entities.find((node) => node['@id'] === `${url}#page`);
+  assert(page && page.url === url && page.inLanguage === lang, `${file}: wrong page identity`);
+  assert.equal(page.about?.['@id'], new URL(`${base}#band`, site).href, `${file}: wrong band`);
+  if (en) {
+    const trail = page.breadcrumb?.itemListElement;
+    const home = new URL(`${base}${lang === 'cs' ? 'cs/' : ''}`, site).href;
+    const expected = [
+      home,
+      ...(en.startsWith('shows/') && en !== 'shows/' ? [home + 'shows/'] : []),
+      url,
+    ];
+    assert.deepEqual(
+      trail?.map((node) => node.item),
+      expected,
+      `${file}: wrong breadcrumb path`,
+    );
+    assert(
+      trail.every((node, i) => node.name && node.position === i + 1),
+      `${file}: missing breadcrumb name or position`,
+    );
+  }
+  if (en === 'videos/') {
+    const ids = [...html.matchAll(/\bdata-yt="([^"]+)"/g)].map(([, id]) => id);
+    const clips = page.mainEntity?.itemListElement ?? [];
+    assert.deepEqual(
+      clips.map((clip) => clip.url),
+      ids.map((id) => `${url}#clip-${id}`),
+      `${file}: clip list differs from the posters`,
+    );
+    assert(
+      ids.every((id) => html.includes(`id="clip-${id}"`)),
+      `${file}: missing clip anchor`,
+    );
+  }
+  for (const ld of entities) {
+    if (ld['@type'] === 'MusicGroup') {
+      assert.equal(
+        ld['@id'],
+        new URL(`${base}#band`, site).href,
+        `${file}: inconsistent band identity`,
+      );
+      assert(ld.sameAs?.length && ld.description && ld.foundingDate, `${file}: missing band facts`);
+      for (const track of ld.album?.[0]?.track ?? []) {
+        const slug = new URL(track.url).hash.slice(1);
+        assert(html.includes(`data-music-panel="${slug}"`), `${file}: track has no detail panel`);
         assert.equal(
-          ld['@id'],
-          new URL(`${base}#band`, site).href,
-          `${file}: inconsistent band identity`,
-        );
-        assert(
-          ld.sameAs?.length && ld.description && ld.foundingDate,
-          `${file}: missing band facts`,
-        );
-        assert(
-          (ld.album ?? []).slice(1).every((album) => !album.track && !album.numTracks),
-          `${file}: only the featured release has a visible tracklist`,
-        );
-        assert(
-          (ld.album ?? []).every(
-            (album) =>
-              !(album.sameAs ?? []).some(
-                (url) => url === 'https://www.musixmatch.com/artist/WETHEGODS',
-              ),
-          ),
-          `${file}: the Musixmatch artist profile identifies the band, not an album`,
+          track.url,
+          new URL(`${base}${lang === 'cs' ? 'cs/' : ''}music/#${slug}`, site).href,
         );
       }
-      if (ld['@type'] === 'MusicEvent' || ld['@type'] === 'Event') {
-        assert.equal(ld.url, url, `${file}: event markup belongs only on its own page`);
-        eventUrls.push(url);
-        if (ld.eventStatus !== 'https://schema.org/EventScheduled')
-          assert(!ld.offers, `${file}: inactive events must not sell tickets`);
-        assert.notEqual(ld.offers?.availability, 'https://schema.org/InStock');
-        assert(
-          ld.location?.['@type'] === 'Place' &&
-            ld.location.address.addressLocality &&
-            ld.description,
-          `${file}: event needs real location and description`,
-        );
-        assert(
-          ld.performer?.['@id'] === new URL(`${base}#band`, site).href,
-          `${file}: incorrect performer identity`,
-        );
-      }
+      assert(
+        (ld.album ?? []).slice(1).every((album) => !album.track && !album.numTracks),
+        `${file}: only the featured release has a visible tracklist`,
+      );
+      assert(
+        (ld.album ?? []).every(
+          (album) =>
+            !(album.sameAs ?? []).some(
+              (url) => url === 'https://www.musixmatch.com/artist/WETHEGODS',
+            ),
+        ),
+        `${file}: the Musixmatch artist profile identifies the band, not an album`,
+      );
+    }
+    if (ld['@type'] === 'MusicEvent' || ld['@type'] === 'Event') {
+      assert.equal(ld.url, url, `${file}: event markup belongs only on its own page`);
+      eventUrls.push(url);
+      if (ld.eventStatus !== 'https://schema.org/EventScheduled')
+        assert(!ld.offers, `${file}: inactive events must not sell tickets`);
+      assert.notEqual(ld.offers?.availability, 'https://schema.org/InStock');
+      assert(
+        ld.location?.['@type'] === 'Place' && ld.location.address.addressLocality && ld.description,
+        `${file}: event needs real location and description`,
+      );
+      assert(
+        ld.performer?.['@id'] === new URL(`${base}#band`, site).href,
+        `${file}: incorrect performer identity`,
+      );
     }
   }
 }

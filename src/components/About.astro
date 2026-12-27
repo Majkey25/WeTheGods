@@ -3,6 +3,7 @@ import { Picture, getImage } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import SectionHead from './SectionHead.astro';
 import Lineup from './Lineup.astro';
+import Icon from './Icon.astro';
 import { dict, pageUrl, type Lang } from '../i18n';
 
 interface Props {
@@ -20,9 +21,16 @@ const [entry] = await getCollection('about');
 if (!entry) throw new Error('src/data/about.yaml is empty');
 const about = entry.data;
 const pick = (en: string, cs: string) => (lang === 'cs' ? cs : en);
-const photo = (await getCollection('gallery')).find(
-  ({ data }) => data.image.src === about.photo.src,
-)?.data;
+const gallery = compact
+  ? []
+  : (await getCollection('gallery'))
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map(({ data }) => data);
+const photo = gallery.find((item) => item.image.src === about.photo.src);
+const shots = [
+  { ...photo, image: about.photo },
+  ...gallery.filter((item) => item !== photo).slice(0, 2),
+];
 const paragraphs = pick(about.body_en, about.body_cs)
   .split(/\n\s*\n/)
   .map((p) => p.trim())
@@ -67,13 +75,18 @@ const members = compact
 
     {compact ? (
       <div class="band" data-reveal>
-        <p class="about__lead">{pick(about.lead_en, about.lead_cs)}</p>
+        <div>
+          <p class="band__genre">{pick(about.genre_en, about.genre_cs)}</p>
+          <p class="band__origin label">
+            {pick(about.origin_en, about.origin_cs)} <span>/</span> {about.formed}
+          </p>
+        </div>
         {lineup.length > 0 && <Lineup members={lineup} label={t.about.members} />}
       </div>
     ) : (
       <div class="about">
+        <p class="about__lead fx">{pick(about.lead_en, about.lead_cs)}</p>
         <div class="about__text">
-          <p class="about__lead fx">{pick(about.lead_en, about.lead_cs)}</p>
           {paragraphs.map((p) => (
             <p class="about__body">{p}</p>
           ))}
@@ -86,18 +99,37 @@ const members = compact
             ))}
           </dl>
         </div>
-        <figure class="about__photo fx-img" data-reveal>
-          <Picture
-            src={about.photo}
-            formats={['avif']}
-            fallbackFormat="webp"
-            widths={[400, 700, 1000, 1400]}
-            sizes="(width > 56rem) 40vw, 100vw"
-            alt={photo ? pick(photo.alt_en, photo.alt_cs) : 'WeTheGods'}
-            loading="eager"
-            fetchpriority="high"
-          />
-        </figure>
+        <div class="prints">
+          <div class="stack">
+            {shots.map((shot, i) => (
+              <figure class="print" aria-hidden={i !== 0} style={`--depth:${i}`}>
+                <Picture
+                  src={shot.image}
+                  formats={['avif']}
+                  fallbackFormat="webp"
+                  widths={i === 0 ? [400, 700, 1000, 1400] : [480, 800, 1200]}
+                  sizes="(width > 56rem) 40vw, 100vw"
+                  alt={shot.alt_en && shot.alt_cs ? pick(shot.alt_en, shot.alt_cs) : 'WeTheGods'}
+                  loading={i === 0 ? 'eager' : 'lazy'}
+                  fetchpriority={i === 0 ? 'high' : 'low'}
+                />
+              </figure>
+            ))}
+            {shots.length > 1 && (
+              <div class="print-controls">
+                <span class="label" aria-live="polite">
+                  01 / {String(shots.length).padStart(2, '0')}
+                </span>
+                <button type="button" aria-label={t.gallery.prev}>
+                  <Icon name="arrow-left" />
+                </button>
+                <button type="button" aria-label={t.gallery.next}>
+                  <Icon name="arrow-right" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     )}
 
@@ -128,20 +160,42 @@ const members = compact
   </div>
 </section>
 
+<script>
+  const prints = [...document.querySelectorAll<HTMLElement>('.print')];
+  const counter = document.querySelector('.print-controls span');
+  let current = 0;
+  document.querySelectorAll('.print-controls button').forEach((button, index) => {
+    button.addEventListener('click', () => {
+      const direction = index === 0 ? -1 : 1;
+      current = (current + direction + prints.length) % prints.length;
+      prints.forEach((print, i) => {
+        print.style.setProperty('--depth', String((i - current + prints.length) % prints.length));
+        print.setAttribute('aria-hidden', String(i !== current));
+      });
+      if (counter)
+        counter.textContent = [current + 1, prints.length]
+          .map((n) => String(n).padStart(2, '0'))
+          .join(' / ');
+    });
+  });
+</script>
+
 <style>
   .about {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: clamp(2.5rem, 6vw, 6rem);
+    gap: 1.4rem clamp(2.5rem, 6vw, 6rem);
     align-items: start;
   }
 
   .about__text {
+    grid-column: 1;
     display: grid;
     gap: 1.4rem;
   }
 
   .about__lead {
+    text-wrap: balance;
     font: 500 clamp(1.55rem, 2.9vw, 2.5rem) / 1.18 var(--font-display);
     letter-spacing: -0.01em;
   }
@@ -151,16 +205,21 @@ const members = compact
     align-items: center;
     gap: clamp(2rem, 5vw, 5.5rem);
   }
-  .band .about__lead {
-    text-wrap: balance;
-    max-width: 36ch;
+  .band__genre {
+    font: 600 clamp(2.2rem, 5vw, 5rem) / 0.96 var(--font-display);
+    letter-spacing: -0.02em;
+    max-width: 12ch;
+  }
+  .band__origin {
+    margin-top: 1.25rem;
+  }
+  .band__origin span {
+    color: var(--ch-a-text);
+    margin-inline: 0.5rem;
   }
   @media (width > 54rem) {
     .band {
-      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    }
-    .band .about__lead {
-      font-size: clamp(1.7rem, 2.85vw, 2.8rem);
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     }
   }
 
@@ -183,15 +242,82 @@ const members = compact
     border-bottom: 1px solid var(--line);
   }
 
-  .about__photo {
+  .prints {
+    grid-column: 2;
+    grid-row: 1 / 3;
     position: sticky;
     top: calc(var(--header-h) + 2rem);
-    aspect-ratio: 4 / 5;
-    overflow: hidden;
+    padding: 3% 6% 0 3%;
   }
-
-  .about__photo :global(picture),
-  .about__photo :global(img) {
+  .stack {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    max-height: max(23rem, 65svh);
+    isolation: isolate;
+  }
+  .print {
+    position: absolute;
+    inset: 0;
+    z-index: calc(3 - var(--depth));
+    background: var(--panel);
+    box-shadow: 0 4px 20px #0005;
+    transform: rotate(calc(3deg * var(--depth)));
+    transition: transform 0.55s var(--ease);
+  }
+  .print[aria-hidden='false'] {
+    animation: develop 0.55s var(--ease);
+  }
+  :global(html:not(.js)) .print[aria-hidden='true'] {
+    display: none;
+  }
+  @keyframes develop {
+    from {
+      transform: translate(8%, -3%) rotate(7deg);
+      opacity: 0.2;
+    }
+  }
+  .print-controls {
+    display: none;
+  }
+  :global(.js) .print-controls {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 4;
+    padding: 3rem 1rem 1rem;
+    color: #fff;
+    --muted: #fff;
+    --line: #ffffff99;
+    --fg: #fff;
+    --bg: #101011;
+    background: linear-gradient(transparent, #000c);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .print-controls span {
+    margin-right: auto;
+  }
+  .print-controls button {
+    width: 3rem;
+    aspect-ratio: 1;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    transition:
+      color 0.2s,
+      background 0.2s;
+  }
+  .print-controls button:is(:hover, :focus-visible) {
+    color: var(--bg);
+    background: var(--fg);
+  }
+  .print-controls :global(svg) {
+    width: 1.25rem;
+  }
+  .print :global(picture),
+  .print :global(img) {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -248,8 +374,7 @@ const members = compact
   @media (hover: hover) {
     .member:hover .member__photo::before,
     .member:hover .member__photo::after {
-      opacity: 0.6;
-      animation: member-a 1.2s steps(1) infinite;
+      animation: member-a 0.55s steps(1);
     }
 
     .member:hover .member__photo::after {
@@ -258,6 +383,10 @@ const members = compact
   }
 
   @keyframes member-a {
+    0%,
+    85% {
+      opacity: 0.6;
+    }
     0%,
     100% {
       transform: translate(-4px, 0);
@@ -283,6 +412,10 @@ const members = compact
   }
 
   @keyframes member-b {
+    0%,
+    85% {
+      opacity: 0.6;
+    }
     0%,
     100% {
       transform: translate(4px, 0);
@@ -328,9 +461,14 @@ const members = compact
       grid-template-columns: 1fr;
     }
 
-    .about__photo {
+    .prints {
       position: static;
+      grid-area: 2 / 1;
+      margin-block: 0.5rem;
+    }
+    .stack {
       aspect-ratio: 4 / 3;
+      max-height: none;
     }
 
     .members {

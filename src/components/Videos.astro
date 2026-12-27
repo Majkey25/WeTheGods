@@ -1,6 +1,6 @@
 ---
 import { Picture } from 'astro:assets';
-import { getSettings, getVideos } from '../content';
+import { getMusicCatalog, getSettings, getVideos } from '../content';
 import SectionHead from './SectionHead.astro';
 import Icon from './Icon.astro';
 import VideoPrivacy from './VideoPrivacy.astro';
@@ -16,6 +16,11 @@ const { lang, compact = false } = Astro.props;
 const t = dict[lang];
 const videos = await getVideos();
 const featured = compact ? videos.slice(0, 3) : videos;
+const tracks = new Map(
+  (compact ? [] : await getMusicCatalog())
+    .flatMap((release) => (release.song ? [release.song] : release.songs))
+    .map((song) => [song.title, song.slug]),
+);
 const { youtube } = await getSettings();
 ---
 
@@ -26,15 +31,31 @@ const { youtube } = await getSettings();
       title={t.videos.heading}
       as={compact ? 'h2' : 'h1'}
       more={compact ? { href: pageUrl(lang, 'videos'), label: t.more.videos } : undefined}
-    />
+    >
+      {!compact && videos.length > 1 && (
+        <nav class="chapters" aria-label={t.videos.heading}>
+          {videos.map((v, i) => (
+            <a href={`#clip-${v.youtube}`} class="ulink">
+              <span class="label">{String(i + 1).padStart(2, '0')}</span>
+              {v.title}
+            </a>
+          ))}
+        </nav>
+      )}
+    </SectionHead>
 
     {!compact && <VideoPrivacy lang={lang} />}
     <div class:list={{ cinema: compact && featured.length > 1 }}>
       <ul class:list={['videos', { screen: compact }]} data-reveal>
         {featured.map((v, i) => (
-          <li hidden={compact && i > 0} class:list={['video', { 'video--feature': i === 0 }]}>
+          <li
+            id={compact ? undefined : `clip-${v.youtube}`}
+            tabindex={compact ? undefined : -1}
+            hidden={compact && i > 0}
+            class:list={['video', { 'video--feature': i === 0 }]}
+          >
             <a
-              class:list={['yt', { 'fx-img': !compact }]}
+              class="yt"
               href={`https://www.youtube.com/watch?v=${v.youtube}`}
               data-yt={v.youtube}
               data-title={v.title}
@@ -82,12 +103,28 @@ const { youtube } = await getSettings();
                   fetchpriority={!compact && i === 0 ? 'high' : 'auto'}
                 />
               )}
+              {!compact && (
+                <span class="slate label" aria-hidden="true">
+                  {String(i + 1).padStart(2, '0')} / {String(videos.length).padStart(2, '0')}
+                </span>
+              )}
               <span class="yt__play" aria-hidden="true">
                 <Icon name="play" />
               </span>
             </a>
             <p class="video__caption">
-              <span class="video__title fx">{v.title}</span>
+              {tracks.has(v.title) ? (
+                <a
+                  class="video__title song-link ulink"
+                  href={`${pageUrl(lang, 'music')}#${tracks.get(v.title)}`}
+                  aria-label={`${v.title} · ${t.music.songDetails}`}
+                >
+                  {v.title}
+                  <Icon name="music" />
+                </a>
+              ) : (
+                <span class="video__title fx">{v.title}</span>
+              )}
               <span class="label">{v.year}</span>
             </p>
           </li>
@@ -176,6 +213,25 @@ const { youtube } = await getSettings();
     });
   };
   cuts.forEach((cut, i) => cut.addEventListener('click', () => selectClip(i)));
+
+  // Keep the entire poster clickable. Only the play symbol follows the mouse.
+  document.querySelectorAll<HTMLElement>('.videos:not(.screen) .yt').forEach((poster) => {
+    const play = poster.querySelector<HTMLElement>('.yt__play')!;
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+    const reset = () => {
+      play.style.transform = '';
+    };
+    poster.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || !motion.matches) return;
+      const rect = poster.getBoundingClientRect();
+      const x = e.clientX - rect.x - rect.width / 2;
+      const y = e.clientY - rect.y - rect.height / 2;
+      play.style.transform = `translate(${x * 0.25}px, ${y * 0.25}px)`;
+    });
+    poster.addEventListener('pointerleave', reset);
+    poster.addEventListener('click', reset);
+    motion.addEventListener('change', reset);
+  });
   // The hero names the featured clip even if the visitor last chose another one.
   document.querySelectorAll<HTMLAnchorElement>('.hero a[href="#videos"]').forEach((link) => {
     link.addEventListener('click', (e) => {
@@ -185,6 +241,111 @@ const { youtube } = await getSettings();
 </script>
 
 <style>
+  .chapters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem clamp(1.15rem, 3vw, 3rem);
+    align-self: center;
+  }
+  .chapters a {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.75rem;
+    font: 600 clamp(1rem, 1.65vw, 1.55rem)/1.2 var(--font-display);
+  }
+  .chapters .label {
+    color: var(--ch-a-text);
+    letter-spacing: 0.04em;
+  }
+  .videos:not(.screen) .video {
+    scroll-margin-top: 1.5rem;
+  }
+  .slate {
+    position: absolute;
+    top: 1.5rem;
+    left: 1.5rem;
+    color: white;
+    text-shadow: 0 1px 5px #000;
+  }
+  .videos:not(.screen) .yt::after {
+    content: '';
+    position: absolute;
+    inset: 0.8rem;
+    background:
+      linear-gradient(white 0 0) top left,
+      linear-gradient(white 0 0) top left,
+      linear-gradient(white 0 0) bottom right,
+      linear-gradient(white 0 0) bottom right;
+    background-repeat: no-repeat;
+    background-size:
+      1.4rem 1px,
+      1px 1.4rem,
+      1.4rem 1px,
+      1px 1.4rem;
+    opacity: 0.7;
+    transform-origin: top left;
+    transition: transform 0.5s var(--ease);
+  }
+  .videos:not(.screen) .yt__play::after {
+    content: '';
+    position: absolute;
+    inset: -0.6rem;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    border-top-color: var(--ch-a);
+    border-bottom-color: var(--ch-b);
+    transition: transform 0.75s var(--ease);
+  }
+  .videos:not(.screen) .yt:is(:hover, :focus-visible) .yt__play::after {
+    transform: rotate(225deg);
+  }
+  .videos:not(.screen) .yt:is(:hover, :focus-visible)::after {
+    transform: scale(0.97, 0.95);
+  }
+  .video:target .video__title {
+    color: var(--ch-a-text);
+  }
+  .song-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    min-height: 2.75rem;
+  }
+  .song-link :global(svg) {
+    width: 0.68em;
+    flex-shrink: 0;
+    transition: transform 0.65s var(--ease);
+  }
+  .song-link:is(:hover, :focus-visible) :global(svg) {
+    transform: rotate(180deg);
+  }
+  .video:target .yt__play::after {
+    animation: cue 0.7s var(--ease);
+  }
+  @keyframes cue {
+    from {
+      transform: scale(1.7) rotate(-160deg);
+      opacity: 0;
+    }
+  }
+  .videos:not(.screen) .video__caption {
+    align-items: center;
+  }
+  .videos:not(.screen) .video__title {
+    font-size: clamp(1.7rem, 3.8vw, 3.5rem);
+  }
+  @media (width <= 40rem) {
+    .chapters {
+      gap: 0.1rem 1rem;
+    }
+    .chapters a {
+      font-size: 0.95rem;
+    }
+    .chapters .label {
+      display: none;
+    }
+  }
   .reel {
     display: none;
   }
@@ -390,6 +551,7 @@ const { youtube } = await getSettings();
     transition:
       background-color 0.25s,
       border-color 0.25s,
+      transform 0.32s var(--ease),
       scale 0.3s var(--ease);
   }
 
@@ -403,7 +565,7 @@ const { youtube } = await getSettings();
     scale: 1.08;
     color: #0a0a0b;
   }
-  .screen .yt:is(:hover, :focus-visible) :global(img) {
+  .yt:is(:hover, :focus-visible) :global(img) {
     transform: scale(1.035);
   }
 
