@@ -174,10 +174,11 @@ const shards = [
   @keyframes fracture {
     0%,
     61.99% {
-      visibility: hidden;
+      opacity: 0;
+      animation-timing-function: steps(1, start);
     }
     62% {
-      visibility: visible;
+      opacity: 1;
       transform: none;
       animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
     }

@@ -210,8 +210,25 @@ const sizes = (i: number) =>
   if (dialog && source && img && caption && count && links.length) {
     let index = 0;
     let selection = 0;
-    let cancelPending = () => {};
+    let cancelPending: (() => void) | undefined;
     const template = img.parentElement!.cloneNode(true) as HTMLPictureElement;
+    const sourceFor = (image: HTMLImageElement) => image.parentElement!.querySelector('source')!;
+    const setFullSize = (image: HTMLImageElement, data: DOMStringMap) => {
+      sourceFor(image).srcset = data.avif ?? '';
+      image.srcset = data.webp ?? '';
+    };
+    const clearImage = (image: HTMLImageElement) => {
+      image.removeAttribute('src');
+      image.srcset = '';
+      sourceFor(image).srcset = '';
+    };
+    dialog.addEventListener('close', () => {
+      // The native close event may arrive after the next showModal().
+      if (dialog.open) return;
+      selection++;
+      cancelPending?.();
+      cancelPending = undefined;
+    });
     const show = async (i: number) => {
       index = (i + links.length) % links.length;
       const link = links[index];
@@ -219,26 +236,27 @@ const sizes = (i: number) =>
       if (!link || !thumbnail || !img) return;
       const data = link.dataset;
       const request = ++selection;
-      cancelPending();
+      const current = () => request === selection && dialog.open;
+      cancelPending?.();
       const picture = template.cloneNode(true) as HTMLPictureElement;
       const preview = picture.querySelector('img')!;
-      const previewSource = picture.querySelector('source')!;
-      previewSource.srcset = '';
-      preview.srcset = '';
       preview.src = thumbnail.complete && thumbnail.naturalWidth > 0 ? thumbnail.currentSrc : '';
       preview.alt = data.alt ?? '';
       const full = template.cloneNode(true) as HTMLPictureElement;
       const fullImage = full.querySelector('img')!;
       fullImage.fetchPriority = 'high';
-      const fullSource = full.querySelector('source')!;
       // A viewport change can replace the responsive candidate during decoding.
       const ready = new Promise<boolean>((resolve) => {
         cancelPending = () => {
           resolve(false);
-          fullSource.srcset = '';
-          fullImage.srcset = '';
+          fullImage.onload = fullImage.onerror = null;
+          clearImage(fullImage);
+          // Keep the displayed photo until its replacement is ready.
+          if (preview !== img) clearImage(preview);
+          if (!dialog.open && img) clearImage(img);
         };
         fullImage.onload = () => {
+          if (!current()) return;
           const loaded = fullImage.currentSrc;
           void fullImage.decode().then(
             () => resolve(true),
@@ -249,8 +267,7 @@ const sizes = (i: number) =>
         };
         fullImage.onerror = () => resolve(false);
       });
-      fullSource.srcset = data.avif ?? '';
-      fullImage.srcset = data.webp ?? '';
+      setFullSize(fullImage, data);
       if (!dialog.open) {
         img.style.visibility = 'hidden';
         caption.textContent = '';
@@ -258,17 +275,17 @@ const sizes = (i: number) =>
       }
       try {
         await preview.decode();
+        if (!current()) return;
         // Keep the full photo's intrinsic size while displaying its cached thumbnail.
         preview.srcset = `${preview.src} ${preview.naturalWidth}w`;
         await preview.decode();
       } catch {
-        if ((await ready) && request === selection && dialog.open) {
-          previewSource.srcset = data.avif ?? '';
-          preview.srcset = data.webp ?? '';
+        if ((await ready) && current()) {
+          setFullSize(preview, data);
           await preview.decode().catch(() => {});
         }
       }
-      if (request !== selection || !dialog.open) return;
+      if (!current()) return;
       img.parentElement!.replaceWith(picture);
       img = preview;
       caption.textContent = data.caption ?? '';
@@ -279,13 +296,11 @@ const sizes = (i: number) =>
           easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
         });
       }
-      if ((await ready) && request === selection && dialog.open) {
-        previewSource.srcset = data.avif ?? '';
-        preview.srcset = data.webp ?? '';
-      }
+      if ((await ready) && current()) setFullSize(preview, data);
     };
 
     let nativePan = false;
+    let swipeStart: { x: number; y: number } | undefined;
     links.forEach((link, i) =>
       link.addEventListener('click', (e) => {
         if (e.defaultPrevented || e.button !== 0) return;
@@ -293,6 +308,7 @@ const sizes = (i: number) =>
         e.preventDefault();
         show(i);
         nativePan = false;
+        swipeStart = undefined;
         dialog.showModal();
       }),
     );
@@ -306,7 +322,6 @@ const sizes = (i: number) =>
       if (e.key === 'ArrowLeft') show(index - 1);
       if (e.key === 'ArrowRight') show(index + 1);
     });
-    let swipeStart: { x: number; y: number } | undefined;
     let tapAfterPan = false;
     dialog.addEventListener('pointerdown', (e) => {
       // A second finger cancels the swipe, even if neither finger moves.
@@ -338,7 +353,7 @@ const sizes = (i: number) =>
       dialog.close();
     });
     dialog.addEventListener('pointerup', (e) => {
-      if (!swipeStart) return;
+      if (!swipeStart || !dialog.open) return;
       const dx = e.clientX - swipeStart.x;
       swipeStart = undefined;
       if (e.pointerType !== 'mouse' && Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1));
