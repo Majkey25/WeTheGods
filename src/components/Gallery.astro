@@ -210,8 +210,20 @@ const sizes = (i: number) =>
   if (dialog && source && img && caption && count && links.length) {
     let index = 0;
     let selection = 0;
-    let cancelPending = () => {};
+    let cancelPending: (() => void) | undefined;
     const template = img.parentElement!.cloneNode(true) as HTMLPictureElement;
+    const clearImage = (image: HTMLImageElement) => {
+      image.removeAttribute('src');
+      image.srcset = '';
+      image.parentElement!.querySelector('source')!.srcset = '';
+    };
+    dialog.addEventListener('close', () => {
+      // The native close event may arrive after the next showModal().
+      if (dialog.open) return;
+      selection++;
+      cancelPending?.();
+      cancelPending = undefined;
+    });
     const show = async (i: number) => {
       index = (i + links.length) % links.length;
       const link = links[index];
@@ -219,7 +231,8 @@ const sizes = (i: number) =>
       if (!link || !thumbnail || !img) return;
       const data = link.dataset;
       const request = ++selection;
-      cancelPending();
+      const current = () => request === selection && dialog.open;
+      cancelPending?.();
       const picture = template.cloneNode(true) as HTMLPictureElement;
       const preview = picture.querySelector('img')!;
       const previewSource = picture.querySelector('source')!;
@@ -235,10 +248,14 @@ const sizes = (i: number) =>
       const ready = new Promise<boolean>((resolve) => {
         cancelPending = () => {
           resolve(false);
-          fullSource.srcset = '';
-          fullImage.srcset = '';
+          fullImage.onload = fullImage.onerror = null;
+          clearImage(fullImage);
+          // Keep the displayed photo until its replacement is ready.
+          if (preview !== img) clearImage(preview);
+          if (!dialog.open && img) clearImage(img);
         };
         fullImage.onload = () => {
+          if (!current()) return;
           const loaded = fullImage.currentSrc;
           void fullImage.decode().then(
             () => resolve(true),
@@ -258,17 +275,18 @@ const sizes = (i: number) =>
       }
       try {
         await preview.decode();
+        if (!current()) return;
         // Keep the full photo's intrinsic size while displaying its cached thumbnail.
         preview.srcset = `${preview.src} ${preview.naturalWidth}w`;
         await preview.decode();
       } catch {
-        if ((await ready) && request === selection && dialog.open) {
+        if ((await ready) && current()) {
           previewSource.srcset = data.avif ?? '';
           preview.srcset = data.webp ?? '';
           await preview.decode().catch(() => {});
         }
       }
-      if (request !== selection || !dialog.open) return;
+      if (!current()) return;
       img.parentElement!.replaceWith(picture);
       img = preview;
       caption.textContent = data.caption ?? '';
@@ -279,7 +297,7 @@ const sizes = (i: number) =>
           easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
         });
       }
-      if ((await ready) && request === selection && dialog.open) {
+      if ((await ready) && current()) {
         previewSource.srcset = data.avif ?? '';
         preview.srcset = data.webp ?? '';
       }

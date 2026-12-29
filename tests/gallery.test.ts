@@ -15,15 +15,44 @@ const { outputText } = transpileModule(script, {
 
 function setup() {
   const photo = (caption: string) =>
-    Object.assign(new EventTarget(), { dataset: { caption }, querySelector: () => ({}) });
+    Object.assign(new EventTarget(), {
+      dataset: { caption, avif: caption + '.avif', webp: caption + '.webp' },
+      querySelector: () => ({ complete: true, naturalWidth: 640, currentSrc: 'thumb.webp' }),
+    });
   const link = photo('First');
   const links = [link, photo('Second')];
-  const picture = {
-    cloneNode: () => picture,
-    querySelector: (selector: string) => (selector === 'img' ? image : {}),
-    replaceWith() {},
-  };
-  const image = { parentElement: picture, style: {}, decode: async () => {} };
+  const clones: Picture[] = [];
+  class Picture {
+    source = { srcset: '' };
+    image = {
+      parentElement: this,
+      style: {},
+      src: '',
+      srcset: '',
+      naturalWidth: 640,
+      onload: null as (() => void) | null,
+      onerror: null as (() => void) | null,
+      decodes: 0,
+      async decode() {
+        this.decodes++;
+      },
+      removeAttribute(name: string) {
+        if (name === 'src') this.src = '';
+      },
+    };
+    cloneNode() {
+      const clone = new Picture();
+      clones.push(clone);
+      return clone;
+    }
+    querySelector(selector: string) {
+      return selector === 'img' ? this.image : this.source;
+    }
+    replaceWith(next: Picture) {
+      picture = next;
+    }
+  }
+  let picture = new Picture();
   const caption = { textContent: '' };
   const closeButton = new EventTarget();
   const dialog = Object.assign(new EventTarget(), {
@@ -35,7 +64,7 @@ function setup() {
       this.open = false;
     },
     querySelector(selector: string) {
-      if (selector === '.lightbox__img') return image;
+      if (selector === '.lightbox__img') return picture.image;
       if (selector === '.lightbox__caption') return caption;
       if (selector === '.lightbox__close') return closeButton;
       return new EventTarget();
@@ -46,8 +75,56 @@ function setup() {
     querySelectorAll: (selector: string) => (selector === '.gallery__item' ? links : []),
   };
   runInNewContext(outputText, { document, matchMedia: () => ({ matches: true }) });
-  return { link, dialog, closeButton, caption };
+  function open(index = 0) {
+    links[index]!.dispatchEvent(Object.assign(new Event('click'), { button: 0 }));
+    return { full: clones.at(-1)!, preview: clones.at(-2)! };
+  }
+  return { link, dialog, closeButton, caption, open, current: () => picture };
 }
+
+test('native close releases the pending photo and ignores late loads', async () => {
+  const { open, dialog, current } = setup();
+  const { full } = open();
+  await setImmediate();
+  assert.equal(current().image.src, 'thumb.webp');
+  assert.equal(full.source.srcset, 'First.avif');
+  assert.equal(full.image.srcset, 'First.webp');
+
+  dialog.close();
+  dialog.dispatchEvent(new Event('close'));
+  full.image.onload?.();
+  await setImmediate();
+  assert.equal(full.image.decodes, 0);
+  assert.equal(full.image.onload, null);
+  assert.equal(full.image.onerror, null);
+  assert.equal(full.source.srcset, '');
+  assert.equal(full.image.srcset, '');
+});
+
+test('a queued close cannot cancel the next photo or allow a stale decode', async () => {
+  const { open, dialog, current } = setup();
+  const { full, preview } = open();
+  dialog.close();
+  full.image.onload?.();
+  await setImmediate();
+  assert.equal(full.image.decodes, 0);
+  assert.equal(preview.image.decodes, 1);
+
+  const next = open(1);
+  dialog.dispatchEvent(new Event('close'));
+  full.image.onload?.();
+  next.full.image.onload?.();
+  await setImmediate();
+  assert.equal(full.image.decodes, 0);
+  assert.equal(next.full.image.decodes, 1);
+  assert.equal(current().source.srcset, 'Second.avif');
+  assert.equal(current().image.srcset, 'Second.webp');
+
+  dialog.close();
+  dialog.dispatchEvent(new Event('close'));
+  assert.equal(current().source.srcset, '');
+  assert.equal(current().image.srcset, '');
+});
 
 test('only one panel expands across pointer gaps, touch and keyboard focus', () => {
   const expanded = new Set<number>([0]);
