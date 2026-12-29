@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lstat, readdir } from 'node:fs/promises';
+import { lstat, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const output = process.argv[2] ?? 'dist';
@@ -16,6 +16,13 @@ async function check(path) {
     }
   } else {
     assert(entry.isFile(), `Non-regular file in output: ${path}`);
+    if (path.endsWith('.html')) {
+      const html = await readFile(path, 'utf8');
+      const ids = new Set(Array.from(html.matchAll(/\sid=["']([^"']+)["']/g), (m) => m[1]));
+      for (const [, id] of html.matchAll(/<use\b[^>]*\s(?:xlink:)?href=["']#([^"']+)["']/g)) {
+        assert(ids.has(id), `Unresolved SVG use #${id} in ${path}`);
+      }
+    }
   }
 }
 
