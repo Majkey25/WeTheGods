@@ -41,6 +41,13 @@ const ogAlt =
     : 'WeTheGods wordmark over a live concert photograph';
 const settings = await getSettings();
 const navPages = pages.filter((p) => p !== '');
+
+// The intro, vinyl label and event poster fallback use the monogram.
+const logoSymbols =
+  page === '' || page === 'music' || (page === 'shows' && sub)
+    ? Object.values(logos)
+    : [logos.word];
+
 // A hidden prerender would run the homepage intro and its timer before the visit.
 const speculation = {
   prerender: [
@@ -259,7 +266,7 @@ const ld = [group, webpage].filter(Boolean);
   </head>
   <body>
     <svg width="0" height="0" aria-hidden="true" style="position:absolute">
-      {Object.values(logos).map((l) => (
+      {logoSymbols.map((l) => (
         <symbol id={l.id} viewBox={l.viewBox}>
           <path d={l.d} />
         </symbol>

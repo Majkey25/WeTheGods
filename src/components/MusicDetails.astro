@@ -214,8 +214,9 @@ const panels = [
     );
     const triggers = [...document.querySelectorAll<HTMLElement>('[data-music-open]')];
     let opener: HTMLElement | undefined;
+    let activePanel: HTMLElement | undefined;
     const show = (panel: HTMLElement, trigger?: HTMLElement) => {
-      if (dialog.open && !panel.hidden) return;
+      if (dialog.open && activePanel === panel) return;
       panel.querySelector('img')?.setAttribute('fetchpriority', 'high');
       if (!dialog.open)
         opener =
@@ -223,9 +224,11 @@ const panels = [
           triggers.find(
             (item) => !dialog.contains(item) && item.dataset.musicOpen === panel.dataset.musicPanel,
           );
-      panels.forEach((item) => {
-        item.hidden = item !== panel;
-      });
+      if (activePanel !== panel) {
+        if (activePanel) activePanel.hidden = true;
+        panel.hidden = false;
+        activePanel = panel;
+      }
       panel.querySelectorAll('details').forEach((details) => {
         details.open = false;
       });
