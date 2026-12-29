@@ -212,10 +212,15 @@ const sizes = (i: number) =>
     let selection = 0;
     let cancelPending: (() => void) | undefined;
     const template = img.parentElement!.cloneNode(true) as HTMLPictureElement;
+    const sourceFor = (image: HTMLImageElement) => image.parentElement!.querySelector('source')!;
+    const setFullSize = (image: HTMLImageElement, data: DOMStringMap) => {
+      sourceFor(image).srcset = data.avif ?? '';
+      image.srcset = data.webp ?? '';
+    };
     const clearImage = (image: HTMLImageElement) => {
       image.removeAttribute('src');
       image.srcset = '';
-      image.parentElement!.querySelector('source')!.srcset = '';
+      sourceFor(image).srcset = '';
     };
     dialog.addEventListener('close', () => {
       // The native close event may arrive after the next showModal().
@@ -235,15 +240,11 @@ const sizes = (i: number) =>
       cancelPending?.();
       const picture = template.cloneNode(true) as HTMLPictureElement;
       const preview = picture.querySelector('img')!;
-      const previewSource = picture.querySelector('source')!;
-      previewSource.srcset = '';
-      preview.srcset = '';
       preview.src = thumbnail.complete && thumbnail.naturalWidth > 0 ? thumbnail.currentSrc : '';
       preview.alt = data.alt ?? '';
       const full = template.cloneNode(true) as HTMLPictureElement;
       const fullImage = full.querySelector('img')!;
       fullImage.fetchPriority = 'high';
-      const fullSource = full.querySelector('source')!;
       // A viewport change can replace the responsive candidate during decoding.
       const ready = new Promise<boolean>((resolve) => {
         cancelPending = () => {
@@ -266,8 +267,7 @@ const sizes = (i: number) =>
         };
         fullImage.onerror = () => resolve(false);
       });
-      fullSource.srcset = data.avif ?? '';
-      fullImage.srcset = data.webp ?? '';
+      setFullSize(fullImage, data);
       if (!dialog.open) {
         img.style.visibility = 'hidden';
         caption.textContent = '';
@@ -281,8 +281,7 @@ const sizes = (i: number) =>
         await preview.decode();
       } catch {
         if ((await ready) && current()) {
-          previewSource.srcset = data.avif ?? '';
-          preview.srcset = data.webp ?? '';
+          setFullSize(preview, data);
           await preview.decode().catch(() => {});
         }
       }
@@ -297,10 +296,7 @@ const sizes = (i: number) =>
           easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
         });
       }
-      if ((await ready) && current()) {
-        previewSource.srcset = data.avif ?? '';
-        preview.srcset = data.webp ?? '';
-      }
+      if ((await ready) && current()) setFullSize(preview, data);
     };
 
     let nativePan = false;
