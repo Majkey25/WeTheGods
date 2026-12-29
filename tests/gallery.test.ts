@@ -79,8 +79,23 @@ function setup() {
     links[index]!.dispatchEvent(Object.assign(new Event('click'), { button: 0 }));
     return { full: clones.at(-1)!, preview: clones.at(-2)! };
   }
-  return { link, dialog, closeButton, caption, open, current: () => picture };
+  return { link, dialog, closeButton, caption, open, current: () => picture, clones };
 }
+
+test('a swipe released after dismissal cannot fetch or advance another photo', async () => {
+  for (const reopen of [false, true]) {
+    const { open, dialog, clones } = setup();
+    open();
+    await setImmediate();
+    const touch = { pointerType: 'touch', isPrimary: true, clientX: 250, clientY: 100 };
+    dialog.dispatchEvent(Object.assign(new Event('pointerdown'), touch));
+    dialog.close();
+    if (reopen) open(1);
+    const count = clones.length;
+    dialog.dispatchEvent(Object.assign(new Event('pointerup'), { ...touch, clientX: 50 }));
+    assert.equal(clones.length, count);
+  }
+});
 
 test('native close releases the pending photo and ignores late loads', async () => {
   const { open, dialog, current } = setup();
@@ -181,7 +196,7 @@ test('only an unmodified primary click opens the photo viewer', () => {
 });
 
 test('a two-finger tap keeps the same photo and the next single swipe still works', async () => {
-  const { link, dialog, caption } = setup();
+  const { link, dialog, caption, current } = setup();
   link.dispatchEvent(Object.assign(new Event('click'), { button: 0 }));
   await setImmediate();
   assert.equal(caption.textContent, 'First');
@@ -197,6 +212,7 @@ test('a two-finger tap keeps the same photo and the next single swipe still work
   assert.equal(caption.textContent, 'First');
   pointer('pointerdown', 210, true);
   pointer('pointerup', 80, true);
+  assert.equal(current().image.src, 'thumb.webp');
   await setImmediate();
   assert.equal(caption.textContent, 'Second');
 });
