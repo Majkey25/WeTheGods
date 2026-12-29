@@ -103,7 +103,9 @@ test('skipping the intro from Replay cannot reactivate it and Tab stays native',
   assert(!intro.isConnected);
 });
 
-function setup({ reducedMotion = false, saveData = false } = {}) {
+function setup({ reducedMotion = false, saveData = false, loaded = true } = {}) {
+  const connection = { saveData, effectiveType: '4g' };
+  const page = new EventTarget();
   const attributes = new Map([['aria-label', 'Pause']]);
   const button = Object.assign(new EventTarget(), {
     hidden: true,
@@ -113,7 +115,9 @@ function setup({ reducedMotion = false, saveData = false } = {}) {
   const video = Object.assign(new EventTarget(), {
     paused: true,
     preload: 'none',
+    playCalls: 0,
     play() {
+      this.playCalls++;
       this.paused = false;
       video.dispatchEvent(new Event('play'));
       video.dispatchEvent(new Event('playing'));
@@ -137,14 +141,15 @@ function setup({ reducedMotion = false, saveData = false } = {}) {
   };
   const document = Object.assign(new EventTarget(), {
     hidden: false,
-    readyState: 'complete',
+    readyState: loaded ? 'complete' : 'interactive',
     querySelector: (selector: string) => (selector === '.hero' ? hero : null),
   });
   const reduced = Object.assign(new EventTarget(), { matches: reducedMotion });
   let intersection = (_entries: { isIntersecting: boolean }[]) => {};
   runInNewContext(outputText, {
     document,
-    navigator: { connection: { saveData } },
+    navigator: { connection },
+    addEventListener: page.addEventListener.bind(page),
     matchMedia: () => reduced,
     IntersectionObserver: class {
       constructor(callback: typeof intersection) {
@@ -154,6 +159,11 @@ function setup({ reducedMotion = false, saveData = false } = {}) {
     },
   });
   return {
+    connection,
+    load() {
+      document.readyState = 'complete';
+      page.dispatchEvent(new Event('load'));
+    },
     document,
     reduced,
     video,
@@ -163,6 +173,40 @@ function setup({ reducedMotion = false, saveData = false } = {}) {
     show: (visible: boolean) => intersection([{ isIntersecting: visible }]),
   };
 }
+
+test('hero rechecks data restrictions at load and on late visibility', () => {
+  const beforeLoad = setup({ loaded: false });
+  beforeLoad.show(true);
+  beforeLoad.connection.saveData = true;
+  beforeLoad.load();
+
+  const beforeVisible = setup();
+  beforeVisible.connection.effectiveType = '2g';
+  beforeVisible.show(true);
+
+  for (const state of [beforeLoad, beforeVisible]) {
+    state.show(false);
+    state.show(true);
+    assert.equal(state.video.playCalls, 0);
+    assert(state.button.hidden);
+  }
+});
+
+test('a slower connection keeps the playing loop and its pause control', () => {
+  const { connection, load, show, video, button, attributes } = setup({ loaded: false });
+  show(true);
+  assert.equal(video.playCalls, 0);
+  load();
+  assert(!video.paused);
+  connection.effectiveType = '2g';
+  show(true);
+  assert(!video.paused);
+  assert(!button.hidden);
+  assert.equal(attributes.get('aria-label'), 'Pause');
+  button.dispatchEvent(new Event('click'));
+  assert(video.paused);
+  assert.equal(attributes.get('aria-label'), 'Play');
+});
 
 test('hero waits for visibility and pauses without replacing its playing frame', () => {
   const state = setup();
@@ -182,7 +226,7 @@ test('hero waits for visibility and pauses without replacing its playing frame',
 });
 
 test('blocked autoplay offers Play and starts on the first activation', async () => {
-  const { video, button, show, attributes } = setup();
+  const { video, button, show, attributes, connection } = setup();
   const play = video.play;
   const denied = Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
   video.play = () => denied;
@@ -192,6 +236,12 @@ test('blocked autoplay offers Play and starts on the first activation', async ()
   assert(!button.hidden);
 
   video.play = play;
+  connection.saveData = true;
+  show(false);
+  show(true);
+  assert(video.paused);
+  assert(!button.hidden);
+  assert.equal(attributes.get('aria-label'), 'Play');
   button.dispatchEvent(new Event('click'));
   assert(!video.paused);
   assert.equal(attributes.get('aria-label'), 'Pause');

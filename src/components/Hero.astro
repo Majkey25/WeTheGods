@@ -103,13 +103,16 @@ const href = (url: string) =>
   const button = hero?.querySelector<HTMLButtonElement>('.hero__toggle');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   // Skip the loop when the visitor asked to save data or is on a slow connection.
-  const connection = (
-    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
-  ).connection;
-  const lowData = connection?.saveData || /(^|-)(2g|3g)$/.test(connection?.effectiveType ?? '');
+  const lowData = () => {
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+    ).connection;
+    return connection?.saveData || /(^|-)(2g|3g)$/.test(connection?.effectiveType ?? '');
+  };
 
-  if (hero && video && button && !lowData) {
-    let started = false;
+  if (hero && video && button && !lowData()) {
+    let loaded = false;
+    let playback: 'idle' | 'requested' | 'started' = 'idle';
     let pausedByUser = false;
     let visible = false;
     const render = () => {
@@ -120,21 +123,32 @@ const href = (url: string) =>
         (paused ? button.dataset.play : button.dataset.pause) ?? '',
       );
     };
-    const update = () => {
-      button.hidden = !started || reduced.matches;
-      // Autoplay can be refused (e.g. power saving); the poster stays visible then.
-      if (started && !pausedByUser && visible && !document.hidden && !reduced.matches)
+    const update = (manual = false) => {
+      const ready = loaded && !reduced.matches;
+      // Recheck before autoplay, but keep the controls available for retries and pauses.
+      const restricted = ready && playback !== 'started' && lowData();
+      button.hidden = !ready || (playback === 'idle' && restricted);
+      if (!ready || pausedByUser || !visible || document.hidden) video.pause();
+      else if (!restricted || manual) {
+        if (playback === 'idle') playback = 'requested';
         video.play().catch(render);
-      else video.pause();
+      }
     };
-    document.addEventListener('visibilitychange', update);
-    reduced.addEventListener('change', update);
+    document.addEventListener('visibilitychange', () => update());
+    reduced.addEventListener('change', () => update());
     video.addEventListener('play', render);
     video.addEventListener('pause', render);
-    video.addEventListener('playing', () => hero.classList.add('is-playing'), { once: true });
+    video.addEventListener(
+      'playing',
+      () => {
+        playback = 'started';
+        hero.classList.add('is-playing');
+      },
+      { once: true },
+    );
     button.addEventListener('click', () => {
       pausedByUser = !video.paused;
-      update();
+      update(true);
     });
     // Pause off-screen so the loop never burns battery in the background.
     new IntersectionObserver(([entry]) => {
@@ -144,7 +158,7 @@ const href = (url: string) =>
     }).observe(hero);
     // Start after the page has loaded so the video never competes with first paint.
     const start = () => {
-      started = true;
+      loaded = true;
       update();
     };
     if (document.readyState === 'complete') start();
